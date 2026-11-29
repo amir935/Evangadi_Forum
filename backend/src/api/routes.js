@@ -1,9 +1,6 @@
 import express from 'express';
 import authRoutes from './auth/routes/auth.routes.js';
-import questionRoutes from '../questions/routes/question.routes.js';
-import { authenticateUser } from '../middleware/authentication.js';
-import ragRoutes from '../rag/routes/rag.routes.js';
-import aiRoute from '../rag/routes/ai.routes.js';
+import questionRoutes from '../questions/routes/question.routes.js'
 
 export const mainRouter = express.Router();
 
