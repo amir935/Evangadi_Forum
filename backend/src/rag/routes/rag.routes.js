@@ -7,6 +7,7 @@ import {
   listDocumentsController,
   getDocumentMetaController,
   getDocumentFileController,
+  deleteDocumentController,
 } from "../controller/rag.controller.js";
 import {
   documentIdParamValidation,
@@ -20,6 +21,7 @@ router.post("/documents", createDocumentMulterErrorHandler, createDocumentContro
 router.get("/documents", listDocumentsController);
 router.get("/documents/:documentId", documentIdParamValidation, getDocumentMetaController);
 router.get("/documents/:documentId/file", documentIdParamValidation, getDocumentFileController);
+router.delete("/documents/:documentId", documentIdParamValidation, deleteDocumentController);
 router.get("/documents/:documentId/search", searchDocumentValidation, searchInDocumentController);
 router.post("/documents/:documentId/query", queryDocumentValidation, queryDocumentController);
 

@@ -265,3 +265,24 @@ export async function listDocumentsForUserService(userId) {
 export async function getDocumentMetaService(documentId, userId) {
   return assertOwnedDocument(documentId, userId);
 }
+
+// ---------- T-24: delete ----------
+export async function deleteDocumentService(documentId, userId) {
+  // 1. Ownership (404 if not yours)
+  const document = await assertOwnedDocument(documentId, userId);
+
+  // 2. Remove the PDF from disk. A file that's already gone is fine.
+  //    (Older rows have an empty storage_path: nothing to delete.)
+  if (document.storage_path) {
+    try {
+      await fs.unlink(resolveStoragePath(document.storage_path));
+    } catch (err) {
+      if (err.code !== "ENOENT") throw err;
+    }
+  }
+
+  // 3. Remove the row; ON DELETE CASCADE removes its chunks and vectors
+  await safeExecute("DELETE FROM documents WHERE document_id = ?", [documentId]);
+
+  return { id: documentId };
+}

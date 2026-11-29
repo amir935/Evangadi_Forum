@@ -9,6 +9,7 @@ import {
   queryDocumentService,
   listDocumentsForUserService,
   getDocumentMetaService,
+  deleteDocumentService,
 } from "../service/rag.service.js";
 
 // POST /api/rag/documents
@@ -129,6 +130,23 @@ export const getDocumentFileController = async (req, res, next) => {
         if (err && !res.headersSent) next(err);
       }
     );
+  } catch (error) {
+    next(error);
+  }
+};
+
+// DELETE /api/rag/documents/:documentId
+export const deleteDocumentController = async (req, res, next) => {
+  try {
+    const data = await deleteDocumentService(
+      Number(req.params.documentId),
+      req.user.id
+    );
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Document deleted successfully.",
+      data,
+    });
   } catch (error) {
     next(error);
   }
