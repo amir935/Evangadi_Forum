@@ -6,6 +6,7 @@ import {
   queryDocumentController,
   listDocumentsController,
   getDocumentMetaController,
+  getDocumentFileController,
 } from "../controller/rag.controller.js";
 import {
   documentIdParamValidation,
@@ -18,6 +19,7 @@ const router = express.Router();
 router.post("/documents", createDocumentMulterErrorHandler, createDocumentController);
 router.get("/documents", listDocumentsController);
 router.get("/documents/:documentId", documentIdParamValidation, getDocumentMetaController);
+router.get("/documents/:documentId/file", documentIdParamValidation, getDocumentFileController);
 router.get("/documents/:documentId/search", searchDocumentValidation, searchInDocumentController);
 router.post("/documents/:documentId/query", queryDocumentValidation, queryDocumentController);
 

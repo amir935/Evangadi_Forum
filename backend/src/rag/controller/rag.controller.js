@@ -1,5 +1,9 @@
+import fs from "node:fs/promises";
 import { StatusCodes } from "http-status-codes";
+import { NotFoundError } from "../../utils/errors/index.js";
 import {
+  assertOwnedDocument,
+  resolveStoragePath,
   createDocumentFromUploadService,
   searchInDocumentService,
   queryDocumentService,
@@ -90,6 +94,41 @@ export const getDocumentMetaController = async (req, res, next) => {
       message: "Document fetched successfully.",
       data: document,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/rag/documents/:documentId/file  → the PDF itself, shown inline
+export const getDocumentFileController = async (req, res, next) => {
+  try {
+    // 1. Ownership: 404 if the document isn't this user's
+    const document = await assertOwnedDocument(
+      Number(req.params.documentId),
+      req.user.id
+    );
+
+    // 2. Resolve the file on disk and make sure it's really there
+    const notAvailable = new NotFoundError("The PDF file for this document is not available.");
+    if (!document.storage_path) throw notAvailable;
+
+    const absolutePath = resolveStoragePath(document.storage_path);
+    const stats = await fs.stat(absolutePath).catch(() => null);
+    if (!stats?.isFile()) throw notAvailable;
+
+    // 3. Stream it; "inline" lets the browser preview it instead of downloading
+    res.sendFile(
+      absolutePath,
+      {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(document.title)}`,
+        },
+      },
+      (err) => {
+        if (err && !res.headersSent) next(err);
+      }
+    );
   } catch (error) {
     next(error);
   }
