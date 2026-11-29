@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { safeExecute } from "../../../db/config.js";
 import { NotFoundError, BadRequestError, UnauthenticatedError } from "../../utils/errors/index.js";
+import { indexQuestion } from "../../rag/service/vectorStore.service.js";
 
 const QUESTION_SELECT = `
     SELECT q.question_id, q.question_hash, q.user_id, q.title, q.content, q.created_at,
@@ -29,17 +30,10 @@ async function createQuestionService({ userId, title, body }) {
   const cleanTitle = title.trim();
   const cleanBody = body.trim();
   const questionHash = newQuestionHash();
-
-  // Generate an embedding for the question content.
-  let embedding = null;
-  let embeddingModel = null;
-
-  // A token issued by another database (or for a deleted user) carries an id
-  // that doesn't exist here; report that instead of a foreign key error.
   const author = await safeExecute("SELECT user_id FROM users WHERE user_id = ?", [userId ?? null]);
   if (author.length === 0) {
     throw new UnauthenticatedError(
-      Your session is out of date (user ${userId} does not exist). Please log in again.
+      `Your session is out of date (user ${userId} does not exist). Please log in again.`
     );
   }
 
@@ -50,9 +44,16 @@ async function createQuestionService({ userId, title, body }) {
   );
 
   const rows = await safeExecute(
-    ${QUESTION_SELECT} WHERE q.question_hash = ?,
+    `${QUESTION_SELECT} WHERE q.question_hash = ?`,
     [questionHash],
   );
+
+  // Save the AI search vector in the background: no await, so the user
+  // isn't kept waiting, and .catch so a Gemini failure can't break posting.
+  indexQuestion(rows[0].question_id).catch((err) =>
+    console.error("Could not index question", rows[0].question_id, err.message)
+  );
+
   return toQuestion(rows[0], userId);
 }
 
@@ -77,7 +78,7 @@ async function listQuestionsService({ userId, search, mine, limit }) {
 
   if (search) {
     where.push("(q.title LIKE ? OR q.content LIKE ?)");
-    params.push(%${search}%, %${search}%);
+    params.push(`%${search}%`, `%${search}%`);
   }
 
   const sql =

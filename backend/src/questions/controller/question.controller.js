@@ -3,8 +3,8 @@ import {
   createQuestionService,
   listQuestionsService,
 } from "../service/question.service.js";
-import { NotFoundError } from "../../../utils/errors/index.js";
-import { safeExecute } from "../../../../db/config.js";
+import { NotFoundError } from "../../utils/errors/index.js";
+import { safeExecute } from "../../../db/config.js";
 
 export const createQuestionController = async (req, res, next) => {
   try {
