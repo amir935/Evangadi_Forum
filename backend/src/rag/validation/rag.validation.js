@@ -5,6 +5,9 @@ const documentIdRule = param("documentId")
   .isInt({ min: 1 })
   .withMessage("documentId must be a positive integer.");
 
+// Any route that only takes /:documentId
+export const documentIdParamValidation = [documentIdRule, validationErrorHandler];
+
 // GET /api/rag/documents/:documentId/search?query=...&k=5
 export const searchDocumentValidation = [
   documentIdRule,

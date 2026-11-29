@@ -258,3 +258,10 @@ export async function listDocumentsForUserService(userId) {
     [userId]
   );
 }
+
+// ---------- T-24: document metadata ----------
+// Same as assertOwnedDocument: 404 when the id doesn't exist OR isn't yours,
+// so other users can't even tell whether a document id exists.
+export async function getDocumentMetaService(documentId, userId) {
+  return assertOwnedDocument(documentId, userId);
+}

@@ -5,8 +5,10 @@ import {
   searchInDocumentController,
   queryDocumentController,
   listDocumentsController,
+  getDocumentMetaController,
 } from "../controller/rag.controller.js";
 import {
+  documentIdParamValidation,
   searchDocumentValidation,
   queryDocumentValidation,
 } from "../validation/rag.validation.js";
@@ -15,6 +17,7 @@ const router = express.Router();
 
 router.post("/documents", createDocumentMulterErrorHandler, createDocumentController);
 router.get("/documents", listDocumentsController);
+router.get("/documents/:documentId", documentIdParamValidation, getDocumentMetaController);
 router.get("/documents/:documentId/search", searchDocumentValidation, searchInDocumentController);
 router.post("/documents/:documentId/query", queryDocumentValidation, queryDocumentController);
 
