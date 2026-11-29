@@ -4,6 +4,7 @@ import {
   createDocumentController,
   searchInDocumentController,
   queryDocumentController,
+  listDocumentsController,
 } from "../controller/rag.controller.js";
 import {
   searchDocumentValidation,
@@ -13,6 +14,7 @@ import {
 const router = express.Router();
 
 router.post("/documents", createDocumentMulterErrorHandler, createDocumentController);
+router.get("/documents", listDocumentsController);
 router.get("/documents/:documentId/search", searchDocumentValidation, searchInDocumentController);
 router.post("/documents/:documentId/query", queryDocumentValidation, queryDocumentController);
 

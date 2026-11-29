@@ -3,6 +3,7 @@ import {
   createDocumentFromUploadService,
   searchInDocumentService,
   queryDocumentService,
+  listDocumentsForUserService,
 } from "../service/rag.service.js";
 
 // POST /api/rag/documents
@@ -56,6 +57,20 @@ export const queryDocumentController = async (req, res, next) => {
       success: true,
       message: "Answer and citations",
       data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/rag/documents
+export const listDocumentsController = async (req, res, next) => {
+  try {
+    const documents = await listDocumentsForUserService(req.user.id);
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Documents fetched successfully.",
+      data: documents,
     });
   } catch (error) {
     next(error);

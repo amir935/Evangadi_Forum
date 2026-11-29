@@ -245,3 +245,16 @@ export async function queryDocumentService({ documentId, userId, query, k = 5 })
     chunksUsed: top.map((c) => c.chunkId),
   };
 }
+
+// ---------- T-24: list my documents ----------
+// Public columns only: user_id and storage_path stay on the server.
+export async function listDocumentsForUserService(userId) {
+  return safeExecute(
+    `SELECT document_id, title, mime_type, byte_size, status, error_message,
+            created_at, updated_at
+       FROM documents
+      WHERE user_id = ?
+      ORDER BY created_at DESC, document_id DESC`,
+    [userId]
+  );
+}
