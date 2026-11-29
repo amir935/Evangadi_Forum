@@ -5,7 +5,7 @@ export async function extractText(buffer, mimetype = "", filename = "") {
     const name = filename.toLowerCase();
 
     if (mimetype === "application/pdf" || name.endsWith(".pdf")) {
-        const data = await pdf(buffer); //pdf(buffer) is the function that turns PDF bytes into plain text.
+        const data = await pdf(buffer);
         return data.text;
     }
 
@@ -14,5 +14,5 @@ export async function extractText(buffer, mimetype = "", filename = "") {
         return result.value;
     }
 
-    return buffer.toString("utf-8"); // .txt and .md
+    return buffer.toString("utf-8");
 }

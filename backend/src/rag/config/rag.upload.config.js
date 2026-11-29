@@ -1,9 +1,8 @@
 import multer from "multer";
 import { BadRequestError } from "../../utils/errors/index.js";
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-// Keep the PDF in memory (req.file.buffer); the service writes it to disk.
 export const ragUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_BYTES },
@@ -13,7 +12,6 @@ export const ragUpload = multer({
   },
 });
 
-// Runs multer for the "file" field and turns upload errors into clean 400s.
 export const createDocumentMulterErrorHandler = (req, res, next) => {
   ragUpload.single("file")(req, res, (err) => {
     if (!err) return next();

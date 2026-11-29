@@ -12,7 +12,6 @@ import {
   deleteDocumentService,
 } from "../service/rag.service.js";
 
-// POST /api/rag/documents
 export const createDocumentController = async (req, res, next) => {
   try {
     const document = await createDocumentFromUploadService({
@@ -32,7 +31,6 @@ export const createDocumentController = async (req, res, next) => {
   }
 };
 
-// GET /api/rag/documents/:documentId/search?query=...&k=5
 export const searchInDocumentController = async (req, res, next) => {
   try {
     const data = await searchInDocumentService({
@@ -51,7 +49,6 @@ export const searchInDocumentController = async (req, res, next) => {
   }
 };
 
-// POST /api/rag/documents/:documentId/query
 export const queryDocumentController = async (req, res, next) => {
   try {
     const data = await queryDocumentService({
@@ -69,7 +66,6 @@ export const queryDocumentController = async (req, res, next) => {
   }
 };
 
-// GET /api/rag/documents
 export const listDocumentsController = async (req, res, next) => {
   try {
     const documents = await listDocumentsForUserService(req.user.id);
@@ -83,7 +79,6 @@ export const listDocumentsController = async (req, res, next) => {
   }
 };
 
-// GET /api/rag/documents/:documentId
 export const getDocumentMetaController = async (req, res, next) => {
   try {
     const document = await getDocumentMetaService(
@@ -100,16 +95,13 @@ export const getDocumentMetaController = async (req, res, next) => {
   }
 };
 
-// GET /api/rag/documents/:documentId/file  → the PDF itself, shown inline
 export const getDocumentFileController = async (req, res, next) => {
   try {
-    // 1. Ownership: 404 if the document isn't this user's
     const document = await assertOwnedDocument(
       Number(req.params.documentId),
       req.user.id
     );
 
-    // 2. Resolve the file on disk and make sure it's really there
     const notAvailable = new NotFoundError("The PDF file for this document is not available.");
     if (!document.storage_path) throw notAvailable;
 
@@ -117,7 +109,6 @@ export const getDocumentFileController = async (req, res, next) => {
     const stats = await fs.stat(absolutePath).catch(() => null);
     if (!stats?.isFile()) throw notAvailable;
 
-    // 3. Stream it; "inline" lets the browser preview it instead of downloading
     res.sendFile(
       absolutePath,
       {
@@ -135,7 +126,6 @@ export const getDocumentFileController = async (req, res, next) => {
   }
 };
 
-// DELETE /api/rag/documents/:documentId
 export const deleteDocumentController = async (req, res, next) => {
   try {
     const data = await deleteDocumentService(

@@ -54,7 +54,6 @@ export async function answerQuestion(question) {
     const matches = await search(question, 3);
     console.log(matches);
 
-    //3 most similar stored questions,
     const good = matches.filter((m) => m.score > 0.5);
 
     if (good.length === 0) {
@@ -64,7 +63,6 @@ export async function answerQuestion(question) {
     const context = good.map((m, i) => `[${i + 1}] ${m.text}`).join("\n\n");
 
     console.log(context);
-
 
     const prompt = `You are a helpful assistant for a developer Q&A forum.
 Answer the question using ONLY the forum posts below.

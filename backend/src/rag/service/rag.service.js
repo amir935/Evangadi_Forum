@@ -17,7 +17,6 @@ const CHUNK_OVERLAP = 150;
 
 const round = (vector) => vector.map((x) => Number(x.toFixed(5)));
 
-// storage_path is saved relative ("1/1714-ab12.pdf"); older rows may be absolute.
 export const resolveStoragePath = (storagePath) =>
   path.isAbsolute(storagePath) ? storagePath : path.join(UPLOAD_ROOT, storagePath);
 
@@ -36,19 +35,16 @@ async function getDocumentRow(documentId) {
   return rows[0];
 }
 
-// ---------- T-22: upload & process ----------
 export async function createDocumentFromUploadService({ userId, file }) {
   if (!file) {
     throw new BadRequestError('No file uploaded. Send a PDF in the "file" form field.');
   }
 
-  // 1. Save the PDF:  uploads/rag/<userId>/<timestamp>-<random>.pdf
   const storagePath = `${userId}/${Date.now()}-${crypto.randomBytes(4).toString("hex")}.pdf`;
   const absolutePath = resolveStoragePath(storagePath);
   await fs.mkdir(path.dirname(absolutePath), { recursive: true });
   await fs.writeFile(absolutePath, file.buffer);
 
-  // 2. Insert the document as 'processing'
   const inserted = await safeExecute(
     `INSERT INTO documents (user_id, title, mime_type, storage_path, byte_size, status)
      VALUES (?, ?, ?, ?, ?, 'processing')`,
@@ -57,13 +53,11 @@ export async function createDocumentFromUploadService({ userId, file }) {
   const documentId = inserted.insertId;
 
   try {
-    // 3. Parse the PDF
     const text = await extractText(file.buffer, file.mimetype, file.originalname);
     if (!text.trim()) {
       throw new Error("No readable text found in this PDF (is it a scanned image?).");
     }
 
-    // 4-6. Chunk, embed each chunk, store chunk + vector
     const chunks = chunkText(text);
     for (let i = 0; i < chunks.length; i++) {
       const vector = round(await embedText(chunks[i], "RETRIEVAL_DOCUMENT"));
@@ -77,13 +71,11 @@ export async function createDocumentFromUploadService({ userId, file }) {
       );
     }
 
-    // 7. Finalize
     await safeExecute(
       "UPDATE documents SET status = 'ready', error_message = NULL WHERE document_id = ?",
       [documentId]
     );
   } catch (err) {
-    // Remove half-saved chunks (vectors cascade), keep the document as 'failed'
     await safeExecute("DELETE FROM document_chunks WHERE document_id = ?", [documentId]);
     await safeExecute(
       "UPDATE documents SET status = 'failed', error_message = ? WHERE document_id = ?",
@@ -94,8 +86,7 @@ export async function createDocumentFromUploadService({ userId, file }) {
   return getDocumentRow(documentId);
 }
 
-// ---------- T-23: semantic search ----------
-const MIN_SCORE = 0.55; // chunks below this similarity are treated as unrelated
+const MIN_SCORE = 0.55;
 
 const toArray = (embedding) =>
   typeof embedding === "string" ? JSON.parse(embedding) : embedding;
@@ -110,7 +101,6 @@ function cosine(a, b) {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
-// Returns the document only if it belongs to this user; otherwise 404.
 export async function assertOwnedDocument(documentId, userId) {
   const rows = await safeExecute(
     "SELECT * FROM documents WHERE document_id = ? AND user_id = ?",
@@ -120,7 +110,6 @@ export async function assertOwnedDocument(documentId, userId) {
   return rows[0];
 }
 
-// Embeds the query, scores every chunk of the document, keeps the best k.
 async function rankChunks(documentId, queryText, k) {
   const queryVector = await embedText(queryText, "RETRIEVAL_QUERY");
 
@@ -167,10 +156,8 @@ export async function searchInDocumentService({ documentId, userId, query, k = 5
   };
 }
 
-// ---------- T-23: AI query grounded in the document ----------
 const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-// Asks Gemini to answer ONLY from the given chunks, citing them as [1], [2]...
 export async function answerFromRagChunksService(query, chunks) {
   const context = chunks.map((c, i) => `[${i + 1}] ${c.content}`).join("\n\n");
 
@@ -198,9 +185,6 @@ const withTimeout = (promise, ms) =>
     ),
   ]);
 
-// Gemini sometimes answers 503/429 when busy: retry a few times, then
-// return a clean 503 instead of Google's raw error. A call that hangs is
-// cut off after GEMINI_TIMEOUT_MS and not retried.
 async function generateWithRetry(prompt, attempts = 3) {
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
@@ -246,8 +230,6 @@ export async function queryDocumentService({ documentId, userId, query, k = 5 })
   };
 }
 
-// ---------- T-24: list my documents ----------
-// Public columns only: user_id and storage_path stay on the server.
 export async function listDocumentsForUserService(userId) {
   return safeExecute(
     `SELECT document_id, title, mime_type, byte_size, status, error_message,
@@ -259,20 +241,13 @@ export async function listDocumentsForUserService(userId) {
   );
 }
 
-// ---------- T-24: document metadata ----------
-// Same as assertOwnedDocument: 404 when the id doesn't exist OR isn't yours,
-// so other users can't even tell whether a document id exists.
 export async function getDocumentMetaService(documentId, userId) {
   return assertOwnedDocument(documentId, userId);
 }
 
-// ---------- T-24: delete ----------
 export async function deleteDocumentService(documentId, userId) {
-  // 1. Ownership (404 if not yours)
   const document = await assertOwnedDocument(documentId, userId);
 
-  // 2. Remove the PDF from disk. A file that's already gone is fine.
-  //    (Older rows have an empty storage_path: nothing to delete.)
   if (document.storage_path) {
     try {
       await fs.unlink(resolveStoragePath(document.storage_path));
@@ -281,7 +256,6 @@ export async function deleteDocumentService(documentId, userId) {
     }
   }
 
-  // 3. Remove the row; ON DELETE CASCADE removes its chunks and vectors
   await safeExecute("DELETE FROM documents WHERE document_id = ?", [documentId]);
 
   return { id: documentId };

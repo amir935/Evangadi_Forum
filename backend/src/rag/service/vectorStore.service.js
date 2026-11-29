@@ -17,14 +17,12 @@ export async function saveQuestionVector(questionId, text) {
     );
 }
 
-// Builds the text for one question (title + body + all its answers)
-// and saves its vector. Call it whenever a question or its answers change.
 export async function indexQuestion(questionId) {
     const [[q]] = await db.query(
         "SELECT question_id, title, content FROM questions WHERE question_id = ?",
         [questionId]
     );
-    if (!q) return; // question no longer exists
+    if (!q) return;
 
     const [answers] = await db.query(
         "SELECT content FROM answers WHERE question_id = ?",
@@ -41,7 +39,7 @@ export async function indexQuestion(questionId) {
 }
 
 export async function saveChunk(documentId, chunkIndex, content) {
-    const vector = round(await embedText(content)); // embed first, so a failure leaves no half-saved chunk
+    const vector = round(await embedText(content));
     const [result] = await db.query(
         "INSERT INTO document_chunks (document_id, chunk_index, content) VALUES (?, ?, ?)",
         [documentId, chunkIndex, content]
@@ -69,7 +67,6 @@ export async function search(question, k = 3) {
         "SELECT question_id, source_text, embedding FROM question_vectors WHERE status = 'ready'"
     );
     console.log(rows);
-
 
     return rows
         .map((r) => ({
