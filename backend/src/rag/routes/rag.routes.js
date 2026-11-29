@@ -3,12 +3,17 @@ import { createDocumentMulterErrorHandler } from "../config/rag.upload.config.js
 import {
   createDocumentController,
   searchInDocumentController,
+  queryDocumentController,
 } from "../controller/rag.controller.js";
-import { searchDocumentValidation } from "../validation/rag.validation.js";
+import {
+  searchDocumentValidation,
+  queryDocumentValidation,
+} from "../validation/rag.validation.js";
 
 const router = express.Router();
 
 router.post("/documents", createDocumentMulterErrorHandler, createDocumentController);
 router.get("/documents/:documentId/search", searchDocumentValidation, searchInDocumentController);
+router.post("/documents/:documentId/query", queryDocumentValidation, queryDocumentController);
 
 export default router;

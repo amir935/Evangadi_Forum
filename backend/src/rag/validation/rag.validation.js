@@ -1,4 +1,4 @@
-import { param, query } from "express-validator";
+import { body, param, query } from "express-validator";
 import { validationErrorHandler } from "../../middleware/validation-handler.js";
 
 const documentIdRule = param("documentId")
@@ -19,5 +19,21 @@ export const searchDocumentValidation = [
     .optional()
     .isInt({ min: 1, max: 20 })
     .withMessage("k must be a number between 1 and 20."),
+  validationErrorHandler,
+];
+
+// POST /api/rag/documents/:documentId/query   body: { "query": "..." }
+export const queryDocumentValidation = [
+  documentIdRule,
+  body("query")
+    .isString()
+    .withMessage("query is required.")
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage("query is required.")
+    .bail()
+    .isLength({ max: 2000 })
+    .withMessage("query must be 2000 characters or fewer."),
   validationErrorHandler,
 ];

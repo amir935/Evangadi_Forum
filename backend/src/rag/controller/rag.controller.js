@@ -2,6 +2,7 @@ import { StatusCodes } from "http-status-codes";
 import {
   createDocumentFromUploadService,
   searchInDocumentService,
+  queryDocumentService,
 } from "../service/rag.service.js";
 
 // POST /api/rag/documents
@@ -36,6 +37,24 @@ export const searchInDocumentController = async (req, res, next) => {
     res.status(StatusCodes.OK).json({
       success: true,
       message: "Ranked chunk excerpts",
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// POST /api/rag/documents/:documentId/query
+export const queryDocumentController = async (req, res, next) => {
+  try {
+    const data = await queryDocumentService({
+      documentId: Number(req.params.documentId),
+      userId: req.user.id,
+      query: req.body.query,
+    });
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Answer and citations",
       data,
     });
   } catch (error) {

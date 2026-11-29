@@ -1,8 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import { GoogleGenAI } from "@google/genai";
 import { safeExecute } from "../../../db/config.js";
-import { BadRequestError, NotFoundError } from "../../utils/errors/index.js";
+import {
+  BadRequestError,
+  NotFoundError,
+  ServiceUnavailableError,
+} from "../../utils/errors/index.js";
 import { embedText } from "./embedding.service.js";
 import { extractText } from "./extractText.service.js";
 
@@ -159,5 +164,84 @@ export async function searchInDocumentService({ documentId, userId, query, k = 5
       score: Number(r.score.toFixed(4)),
       excerpt: r.content,
     })),
+  };
+}
+
+// ---------- T-23: AI query grounded in the document ----------
+const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+// Asks Gemini to answer ONLY from the given chunks, citing them as [1], [2]...
+export async function answerFromRagChunksService(query, chunks) {
+  const context = chunks.map((c, i) => `[${i + 1}] ${c.content}`).join("\n\n");
+
+  const prompt = `You are a helpful assistant.
+Answer using ONLY the PDF excerpts below.
+Cite the excerpts you use, like [1] or [2].
+If the excerpts do not contain the answer, say so.
+If you include code, put it in fenced code blocks.
+
+PDF excerpts:
+${context}
+
+Question: ${query}`;
+
+  return generateWithRetry(prompt);
+}
+
+const GEMINI_TIMEOUT_MS = 25000;
+
+const withTimeout = (promise, ms) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Gemini timed out after ${ms} ms`)), ms)
+    ),
+  ]);
+
+// Gemini sometimes answers 503/429 when busy: retry a few times, then
+// return a clean 503 instead of Google's raw error. A call that hangs is
+// cut off after GEMINI_TIMEOUT_MS and not retried.
+async function generateWithRetry(prompt, attempts = 3) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const response = await withTimeout(
+        gemini.models.generateContent({
+          model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+          contents: prompt,
+        }),
+        GEMINI_TIMEOUT_MS
+      );
+      return response.text;
+    } catch (err) {
+      const busy = /503|UNAVAILABLE|429|RESOURCE_EXHAUSTED/.test(err.message);
+      if (!busy || attempt === attempts) {
+        console.error("Gemini generateContent failed:", err.message);
+        throw new ServiceUnavailableError(
+          "The AI service is busy right now. Please try again in a moment."
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    }
+  }
+}
+
+export async function queryDocumentService({ documentId, userId, query, k = 5 }) {
+  await assertReadyDocument(documentId, userId);
+  const top = await rankChunks(documentId, query, k);
+
+  if (top.length === 0) {
+    return {
+      answer: "This document does not seem to cover that.",
+      citations: [],
+      chunksUsed: [],
+    };
+  }
+
+  const answer = await answerFromRagChunksService(query, top);
+
+  return {
+    answer,
+    citations: top.map((c, i) => ({ ref: i + 1, chunkIndex: c.chunkIndex })),
+    chunksUsed: top.map((c) => c.chunkId),
   };
 }
