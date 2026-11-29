@@ -1,5 +1,8 @@
 import { StatusCodes } from "http-status-codes";
-import { createDocumentFromUploadService } from "../service/rag.service.js";
+import {
+  createDocumentFromUploadService,
+  searchInDocumentService,
+} from "../service/rag.service.js";
 
 // POST /api/rag/documents
 export const createDocumentController = async (req, res, next) => {
@@ -15,6 +18,25 @@ export const createDocumentController = async (req, res, next) => {
           ? "Document uploaded and processed."
           : "Document uploaded but processing failed.",
       data: document,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/rag/documents/:documentId/search?query=...&k=5
+export const searchInDocumentController = async (req, res, next) => {
+  try {
+    const data = await searchInDocumentService({
+      documentId: Number(req.params.documentId),
+      userId: req.user.id,
+      query: String(req.query.query).trim(),
+      k: req.query.k ? Number(req.query.k) : 5,
+    });
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Ranked chunk excerpts",
+      data,
     });
   } catch (error) {
     next(error);

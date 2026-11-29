@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { safeExecute } from "../../../db/config.js";
-import { BadRequestError } from "../../utils/errors/index.js";
+import { BadRequestError, NotFoundError } from "../../utils/errors/index.js";
 import { embedText } from "./embedding.service.js";
 import { extractText } from "./extractText.service.js";
 
@@ -87,4 +87,77 @@ export async function createDocumentFromUploadService({ userId, file }) {
   }
 
   return getDocumentRow(documentId);
+}
+
+// ---------- T-23: semantic search ----------
+const MIN_SCORE = 0.55; // chunks below this similarity are treated as unrelated
+
+const toArray = (embedding) =>
+  typeof embedding === "string" ? JSON.parse(embedding) : embedding;
+
+function cosine(a, b) {
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  return dot / (Math.sqrt(na) * Math.sqrt(nb));
+}
+
+// Returns the document only if it belongs to this user; otherwise 404.
+export async function assertOwnedDocument(documentId, userId) {
+  const rows = await safeExecute(
+    "SELECT * FROM documents WHERE document_id = ? AND user_id = ?",
+    [documentId, userId]
+  );
+  if (rows.length === 0) throw new NotFoundError("Document not found.");
+  return rows[0];
+}
+
+// Embeds the query, scores every chunk of the document, keeps the best k.
+async function rankChunks(documentId, queryText, k) {
+  const queryVector = await embedText(queryText, "RETRIEVAL_QUERY");
+
+  const rows = await safeExecute(
+    `SELECT c.chunk_id, c.chunk_index, c.content, v.embedding
+       FROM document_chunk_vectors v
+       JOIN document_chunks c ON c.chunk_id = v.chunk_id
+      WHERE c.document_id = ? AND v.status = 'ready'`,
+    [documentId]
+  );
+
+  return rows
+    .map((r) => ({
+      chunkId: r.chunk_id,
+      chunkIndex: r.chunk_index,
+      content: r.content,
+      score: cosine(queryVector, toArray(r.embedding)),
+    }))
+    .filter((r) => r.score >= MIN_SCORE)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, k);
+}
+
+async function assertReadyDocument(documentId, userId) {
+  const document = await assertOwnedDocument(documentId, userId);
+  if (document.status !== "ready") {
+    throw new BadRequestError(`Document is not ready yet (status: ${document.status}).`);
+  }
+  return document;
+}
+
+export async function searchInDocumentService({ documentId, userId, query, k = 5 }) {
+  await assertReadyDocument(documentId, userId);
+  const top = await rankChunks(documentId, query, k);
+
+  return {
+    query,
+    results: top.map((r) => ({
+      chunkId: r.chunkId,
+      chunkIndex: r.chunkIndex,
+      score: Number(r.score.toFixed(4)),
+      excerpt: r.content,
+    })),
+  };
 }
