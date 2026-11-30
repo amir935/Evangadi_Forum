@@ -1,55 +1,53 @@
 import axios from 'axios';
 
-/**
- * Configured axios instance for API communication.
- */
-const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3777',
-  timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+const API_HOST = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3777';
 
 /**
- * Request interceptor to attach the JWT token to headers.
+ * Attach the JWT to every request, and on a rejected token (401) clear the
+ * session and send the user to /auth. Login/register calls are skipped so the
+ * Auth page can show its own error.
  */
-apiClient.interceptors.request.use(
-  config => {
+const withAuth = instance => {
+  instance.interceptors.request.use(config => {
     const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+    if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
-  },
-  error => {
-    return Promise.reject(error);
-  },
+  });
+
+  instance.interceptors.response.use(
+    response => response,
+    error => {
+      const url = error.config?.url ?? '';
+      const isAuthCall = url.includes('auth/login') || url.includes('auth/register');
+
+      if (error.response?.status === 401 && !isAuthCall) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.assign('/auth');
+      }
+      return Promise.reject(error);
+    },
+  );
+
+  return instance;
+};
+
+/**
+ * Named export: base URL is the server host, so paths include `/api`
+ * (e.g. `apiClient.get('/api/questions')`). Used by question/answer/auth services.
+ */
+export const apiClient = withAuth(
+  axios.create({
+    baseURL: API_HOST,
+    timeout: 10000,
+    headers: { 'Content-Type': 'application/json' },
+  }),
 );
 
 /**
- * Response interceptor to handle global 401 unauthorized errors.
+ * Default export: base URL already ends in `/api`, so paths omit it
+ * (e.g. `api.get('/questions')`). Used by forum and rag services.
  */
-apiClient.interceptors.response.use(
-  response => {
-    return response;
-  },
-  error => {
-    // Skip global 401 redirect for auth endpoints so components can handle login/register errors
-    const isAuthEndpoint =
-      error.config?.url?.includes('/api/auth/login') ||
-      error.config?.url?.includes('/api/auth/register');
+const api = withAuth(axios.create({ baseURL: `${API_HOST}/api` }));
 
-    if (error.response?.status === 401 && !isAuthEndpoint) {
-      // Clear authentication data
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-
-      // Redirect to login page
-      window.location.href = '/auth';
-    }
-    return Promise.reject(error);
-  },
-);
-
-export { apiClient };
+export default api;

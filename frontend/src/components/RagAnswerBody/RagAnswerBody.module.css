@@ -1,4 +1,4 @@
-/**
+/* *
  * Markdown + code blocks for RAG answers (Evangadi tokens).
  */
 
@@ -74,8 +74,8 @@
   padding: 0.125rem 0.35rem;
   border-radius: var(--radius-sm);
   font-size: 0.8125em;
-  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
-    monospace;
+  font-family:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   background-color: var(--surface-container-high);
   color: var(--tertiary);
 }
@@ -146,8 +146,8 @@
 
 .pre code {
   display: block;
-  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
-    monospace;
+  font-family:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   font-size: var(--text-xs);
   line-height: 1.55;
   color: #e2e8f0;

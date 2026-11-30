@@ -1,3 +1,6 @@
+/** Join class names, skipping falsy values: cn('a', cond && 'b'). */
+export const cn = (...classes) => classes.filter(Boolean).join(' ');
+
 /**
  * Formats a date into a relative time string (e.g., "5 mins ago", "2 hrs ago")
  * @param {Date|string|number} dateInput - The date to format
