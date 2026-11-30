@@ -88,3 +88,25 @@ export const similarQuestionsValidation = [
     .withMessage("threshold must be between 0 and 1"),
   validationErrorHandler,
 ];
+
+export const searchQuestionsValidation = [
+  query("query")
+    .exists({ checkFalsy: true })
+    .withMessage("query is required")
+    .bail()
+    .isString()
+    .withMessage("query must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 5 })
+    .withMessage("query must be at least 5 characters"),
+  query("k")
+    .optional()
+    .isInt({ min: 1, max: 20 })
+    .withMessage("k must be between 1 and 20"),
+  query("threshold")
+    .optional()
+    .isFloat({ min: 0, max: 1 })
+    .withMessage("threshold must be between 0 and 1"),
+  validationErrorHandler,
+];

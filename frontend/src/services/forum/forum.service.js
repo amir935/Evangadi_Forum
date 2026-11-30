@@ -15,9 +15,12 @@ export const fetchQuestions = async ({ search, mine, limit } = {}) => {
 };
 
 /** GET /questions/search — AI similarity search */
-export const semanticSearch = async (q, limit = 20) => {
-    const { data } = await apiClient.get('/questions/search', { params: { q, limit } });
-    return data.results;
+export const semanticSearch = async (query, k = 20) => {
+    const { data } = await apiClient.get('/questions/search', {
+
+        params: { query, k, threshold: 0.6 },
+    });
+    return data.data;
 };
 
 /** GET /questions/:hash — question + answers */
@@ -69,3 +72,4 @@ export const adminRemoveQuestion = async (questionHash, reason) => {
 export const adminRemoveAnswer = async (answerId, reason) => {
     await apiClient.delete(`/admin/answers/${answerId}`, { data: { reason } });
 };
+

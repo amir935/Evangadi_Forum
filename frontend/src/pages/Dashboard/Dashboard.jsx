@@ -25,8 +25,17 @@ export default function Dashboard() {
     // newest 100 threads: the default list and the source of the stats
     const feedReq = useAsync(() => fetchQuestions({ limit: 100 }), 'feed');
     // only runs while a search is active
+    // AI search needs at least 5 characters (backend rule)
+    const tooShortForAi = mode === 'ai' && search.length < 5;
+
+    // only runs while a search is active
     const searchReq = useAsync(
-        () => (!search ? Promise.resolve([]) : mode === 'ai' ? semanticSearch(search) : fetchQuestions({ search })),
+        () =>
+            !search || tooShortForAi
+                ? Promise.resolve([])
+                : mode === 'ai'
+                    ? semanticSearch(search)
+                    : fetchQuestions({ search }),
         `${mode}|${search}`,
     );
 
@@ -146,7 +155,9 @@ export default function Dashboard() {
                             <EmptyState icon={Search} title="No matching questions">
                                 {mode === 'keyword'
                                     ? 'No titles or bodies contain that text. Try AI similarity to find questions with related meaning.'
-                                    : 'Nothing in the forum looks conceptually close. Try different wording, or ask it as a new question.'}
+                                    : tooShortForAi
+                                        ? 'AI search needs at least 5 characters. Add a few more words.'
+                                        : 'Nothing in the forum looks conceptually close. Try different wording, or ask it as a new question.'}
                             </EmptyState>
                         ) : (
                             <EmptyState

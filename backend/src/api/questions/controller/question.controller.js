@@ -4,6 +4,8 @@ import {
   listQuestionsService,
   getSingleQuestionService,
   getSimilarQuestionsService,
+  searchQuestionsSemanticService,
+  RECOMMEND_THRESHOLD,
 } from "../service/question.service.js";
 import { assessAnswerAgainstQuestionService } from "../service/geminiTextCoach.service.js";
 
@@ -81,7 +83,7 @@ export const getSimilarQuestionsController = async (req, res, next) => {
     const k = req.query.k ? parseInt(req.query.k, 10) : 5;
     const threshold = req.query.threshold
       ? parseFloat(req.query.threshold)
-      : 0.75;
+      : RECOMMEND_THRESHOLD;
     const result = await getSimilarQuestionsService({
       questionHash,
       k,
@@ -91,6 +93,28 @@ export const getSimilarQuestionsController = async (req, res, next) => {
     res.status(StatusCodes.OK).json({
       success: true,
       message: "Similar questions fetched successfully",
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const searchQuestionsSemanticController = async (req, res, next) => {
+  try {
+    const k = req.query.k ? parseInt(req.query.k, 10) : 5;
+    const threshold = req.query.threshold
+      ? parseFloat(req.query.threshold)
+      : RECOMMEND_THRESHOLD;
+    const result = await searchQuestionsSemanticService({
+      query: req.query.query,
+      k,
+      threshold,
+      currentUserId: req.user.id,
+    });
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Semantic search completed successfully",
       ...result,
     });
   } catch (error) {

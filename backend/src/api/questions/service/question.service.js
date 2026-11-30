@@ -1,6 +1,11 @@
 import crypto from "node:crypto";
 import { safeExecute } from "../../../../db/config.js";
-import { NotFoundError } from "../../../utils/errors/index.js";
+import { NotFoundError, ServiceUnavailableError } from "../../../utils/errors/index.js";
+import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
+import { embedText } from "../../../rag/service/embedding.service.js";
+
+// Minimum cosine similarity for /similar (0–1). Override with RECOMMEND_THRESHOLD in .env.
+export const RECOMMEND_THRESHOLD = Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
 
 const QUESTION_SELECT = `
     SELECT q.question_id, q.question_hash, q.user_id, q.title, q.content, q.created_at, q.updated_at,
@@ -43,6 +48,15 @@ async function createQuestionService({ userId, title, body }) {
     `${QUESTION_SELECT} WHERE q.question_hash = ?`,
     [questionHash],
   );
+
+  // Save the question's embedding so /similar can find it. Runs in the
+  // background (no await) so posting stays fast, and .catch so a busy
+  // Gemini can never make posting fail. Re-run src/rag/scripts/indexAll.js
+  // later to fill in any question that failed here.
+  indexQuestion(rows[0].question_id).catch((err) =>
+    console.error("[T-11] Could not index question", rows[0].question_id, err.message),
+  );
+
   return toQuestion(rows[0], userId);
 }
 
@@ -159,12 +173,15 @@ function cosineSimilarity(vecA, vecB) {
 /**
  * Get Similar Questions
  */
+const parseEmbedding = (raw) => (typeof raw === "string" ? JSON.parse(raw) : raw);
+
 async function getSimilarQuestionsService({
   questionHash,
   k = 5,
-  threshold = 0.75,
+  threshold = RECOMMEND_THRESHOLD,
   currentUserId,
 }) {
+  // 1. Find the source question
   const qRows = await safeExecute(
     `SELECT question_id FROM questions WHERE question_hash = ?`,
     [questionHash],
@@ -176,105 +193,35 @@ async function getSimilarQuestionsService({
 
   const sourceQuestionId = qRows[0].question_id;
 
-  // Check if source vector exists
-  let matches = [];
-  try {
-    const sourceVectorRows = await safeExecute(
-      `SELECT embedding FROM question_vectors WHERE question_id = ? AND status = 'ready'`,
-      [sourceQuestionId],
-    );
+  // 2. Get its vector. If it has none yet (not indexed), create it now.
+  let sourceVectorRows = await safeExecute(
+    `SELECT embedding FROM question_vectors WHERE question_id = ? AND status = 'ready'`,
+    [sourceQuestionId],
+  );
 
-    if (sourceVectorRows && sourceVectorRows.length > 0) {
-      const rawSource = sourceVectorRows[0].embedding;
-      const sourceVec =
-        typeof rawSource === "string" ? JSON.parse(rawSource) : rawSource;
-
-      const otherVectorRows = await safeExecute(
-        `SELECT qv.question_id, qv.embedding
-                 FROM question_vectors qv
-                 WHERE qv.question_id != ? AND qv.status = 'ready'`,
+  if (sourceVectorRows.length === 0) {
+    try {
+      await indexQuestion(sourceQuestionId);
+      sourceVectorRows = await safeExecute(
+        `SELECT embedding FROM question_vectors WHERE question_id = ? AND status = 'ready'`,
         [sourceQuestionId],
       );
-
-      for (const row of otherVectorRows) {
-        const vec =
-          typeof row.embedding === "string"
-            ? JSON.parse(row.embedding)
-            : row.embedding;
-        const score = cosineSimilarity(sourceVec, vec);
-        if (score >= threshold) {
-          matches.push({
-            questionId: row.question_id,
-            score: parseFloat(score.toFixed(2)),
-          });
-        }
-      }
-
-      matches.sort((a, b) => b.score - a.score);
-      matches = matches.slice(0, k);
-    }
-  } catch {
-    // question_vectors query error, proceed with fallback
-  }
-
-  let results = [];
-  if (matches.length > 0) {
-    const ids = matches.map((m) => m.questionId);
-    const placeholders = ids.map(() => "?").join(",");
-    const hydratedRows = await safeExecute(
-      `${QUESTION_SELECT} WHERE q.question_id IN (${placeholders})`,
-      ids,
-    );
-
-    const rowMap = new Map();
-    for (const row of hydratedRows) {
-      rowMap.set(row.question_id, row);
-    }
-
-    for (const match of matches) {
-      const row = rowMap.get(match.questionId);
-      if (row) {
-        results.push({
-          id: row.question_id,
-          questionHash: row.question_hash,
-          title: row.title,
-          content: row.content,
-          answerCount: Number(row.answer_count ?? 0),
-          createdAt: row.created_at,
-          updatedAt: row.updated_at,
-          author: {
-            id: row.user_id,
-            firstName: row.first_name,
-            lastName: row.last_name,
-          },
-          score: match.score,
-        });
-      }
+    } catch (err) {
+      // Embedding service busy/down: return no recommendations rather than fake ones
+      console.error("[T-11] Could not index source question", sourceQuestionId, err.message);
     }
   }
 
-  // Fallback: if no vector matches found, return recent questions other than this one
-  if (results.length === 0) {
-    const recentRows = await safeExecute(
-      `${QUESTION_SELECT} WHERE q.question_id != ? ORDER BY q.created_at DESC LIMIT ?`,
-      [sourceQuestionId, k],
-    );
-    results = recentRows.map((row) => ({
-      id: row.question_id,
-      questionHash: row.question_hash,
-      title: row.title,
-      content: row.content,
-      answerCount: Number(row.answer_count ?? 0),
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      author: {
-        id: row.user_id,
-        firstName: row.first_name,
-        lastName: row.last_name,
-      },
-      score: 0.8,
-    }));
-  }
+  // 3–6. Compare against every other question, filter, sort, top k, add details
+  const results =
+    sourceVectorRows.length > 0
+      ? await rankQuestionsByVector(parseEmbedding(sourceVectorRows[0].embedding), {
+          k,
+          threshold,
+          currentUserId,
+          excludeQuestionId: sourceQuestionId,
+        })
+      : [];
 
   return {
     data: results,
@@ -288,10 +235,93 @@ async function getSimilarQuestionsService({
   };
 }
 
+/**
+ * Shared by /similar and /search:
+ * score every 'ready' question vector against `targetVec` with cosine similarity,
+ * drop scores below `threshold`, sort best-first, keep the top `k`,
+ * then load each question's title/author/answer count.
+ */
+async function rankQuestionsByVector(
+  targetVec,
+  { k, threshold, currentUserId, excludeQuestionId = null },
+) {
+  const vectorRows = await safeExecute(
+    `SELECT question_id, embedding
+       FROM question_vectors
+      WHERE status = 'ready' AND question_id != ?`,
+    [excludeQuestionId ?? -1],
+  );
+
+  let matches = [];
+  for (const row of vectorRows) {
+    const vec = parseEmbedding(row.embedding);
+    if (!Array.isArray(vec) || vec.length !== targetVec.length) continue; // different model/size
+    const score = cosineSimilarity(targetVec, vec);
+    if (score >= threshold) {
+      matches.push({ questionId: row.question_id, score: Number(score.toFixed(4)) });
+    }
+  }
+
+  matches.sort((a, b) => b.score - a.score);
+  matches = matches.slice(0, k);
+  if (matches.length === 0) return [];
+
+  const ids = matches.map((m) => m.questionId);
+  const rows = await safeExecute(
+    `${QUESTION_SELECT} WHERE q.question_id IN (${ids.map(() => "?").join(",")})`,
+    ids,
+  );
+  const rowById = new Map(rows.map((row) => [row.question_id, row]));
+
+  return matches
+    .filter((m) => rowById.has(m.questionId))
+    .map((m) => ({ ...toQuestion(rowById.get(m.questionId), currentUserId), score: m.score }));
+}
+
+/**
+ * Semantic Search (T-11): find questions whose meaning is close to free text.
+ * GET /api/questions/search?query=...&k=5&threshold=0.75
+ */
+async function searchQuestionsSemanticService({
+  query,
+  k = 5,
+  threshold = RECOMMEND_THRESHOLD,
+  currentUserId,
+}) {
+  const cleanQuery = query.trim();
+
+  // 1. Turn the search text into a vector. RETRIEVAL_QUERY tells Gemini this is
+  //    a short search phrase (questions are stored as documents).
+  let queryVec;
+  try {
+    queryVec = await embedText(cleanQuery, "RETRIEVAL_QUERY");
+  } catch (err) {
+    console.error("[T-11] Could not embed search query:", err.message);
+    throw new ServiceUnavailableError(
+      "AI search is busy right now. Please try again in a moment, or use keyword search.",
+    );
+  }
+
+  // 2–6. Compare against all question vectors, filter, sort, top k, add details
+  const results = await rankQuestionsByVector(queryVec, { k, threshold, currentUserId });
+
+  return {
+    data: results,
+    meta: {
+      total: results.length,
+      k,
+      threshold,
+      query: cleanQuery,
+      questionHash: null,
+    },
+  };
+}
+
 export {
   createQuestionService,
   listQuestionsService,
   getSingleQuestionService,
   getSimilarQuestionsService,
+  searchQuestionsSemanticService,
   clampLimit,
 };

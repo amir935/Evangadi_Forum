@@ -5,6 +5,7 @@ import {
   getSingleQuestionController,
   assessAnswerFitController,
   getSimilarQuestionsController,
+  searchQuestionsSemanticController,
 } from "../controller/question.controller.js";
 import {
   createQuestionValidation,
@@ -12,12 +13,16 @@ import {
   getSingleQuestionValidation,
   answerFitValidation,
   similarQuestionsValidation,
+  searchQuestionsValidation,
 } from "../validations/question.validation.js";
 
 const router = express.Router();
 
 router.get("/", listQuestionValidation, listQuestionsController); // ← list / search / mine
 router.post("/", createQuestionValidation, createQuestionController);
+
+// Must stay ABOVE "/:questionHash", otherwise Express treats "search" as a hash
+router.get("/search", searchQuestionsValidation, searchQuestionsSemanticController); // T-11 AI search
 
 router.get(
   "/:questionHash/similar",
