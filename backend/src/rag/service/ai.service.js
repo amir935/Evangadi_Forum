@@ -1,54 +1,8 @@
-import "dotenv/config";
-import { GoogleGenAI } from "@google/genai";
-
 import { search, searchDocument } from "./vectorStore.service.js";
+import { generateText } from "./llm.service.js";
 
-const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-async function callGemini(prompt) {
-    const response = await gemini.models.generateContent({
-        model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
-        contents: prompt,
-    });
-    return response.text;
-}
-
-async function callCodex(prompt) {
-    const res = await fetch(`${process.env.AI_BASE_URL}/chat/completions`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${process.env.AI_API_KEY}`,
-        },
-        body: JSON.stringify({
-            model: process.env.AI_MODEL,
-            messages: [{ role: "user", content: prompt }],
-        }),
-    });
-
-    if (!res.ok) throw new Error(`AI error ${res.status}: ${await res.text()}`);
-
-    const data = await res.json();
-    return data.choices[0].message.content;
-}
-
-async function callAI(prompt) {
-    const order =
-        process.env.AI_PROVIDER === "codex"
-            ? [callCodex, callGemini]
-            : [callGemini, callCodex];
-
-    let lastError;
-    for (const provider of order) {
-        try {
-            return await provider(prompt);
-        } catch (err) {
-            lastError = err;
-            console.error(`${provider.name} failed:`, err.message);
-        }
-    }
-    throw lastError;
-}
+// Gemini first; falls back to Codex when Gemini is busy (see llm.service.js)
+const callAI = (prompt) => generateText(prompt);
 
 export async function answerQuestion(question) {
     const matches = await search(question, 3);

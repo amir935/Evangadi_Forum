@@ -1,14 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
-import { GoogleGenAI } from "@google/genai";
 import { safeExecute } from "../../../db/config.js";
 import {
   BadRequestError,
   NotFoundError,
-  ServiceUnavailableError,
 } from "../../utils/errors/index.js";
 import { embedText } from "./embedding.service.js";
+import { generateText } from "./llm.service.js";
 import { extractText } from "./extractText.service.js";
 
 export const UPLOAD_ROOT = path.resolve("uploads/rag");
@@ -156,8 +155,6 @@ export async function searchInDocumentService({ documentId, userId, query, k = 5
   };
 }
 
-const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
 export async function answerFromRagChunksService(query, chunks) {
   const context = chunks.map((c, i) => `[${i + 1}] ${c.content}`).join("\n\n");
 
@@ -172,41 +169,8 @@ ${context}
 
 Question: ${query}`;
 
-  return generateWithRetry(prompt);
-}
-
-const GEMINI_TIMEOUT_MS = 25000;
-
-const withTimeout = (promise, ms) =>
-  Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(`Gemini timed out after ${ms} ms`)), ms)
-    ),
-  ]);
-
-async function generateWithRetry(prompt, attempts = 3) {
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    try {
-      const response = await withTimeout(
-        gemini.models.generateContent({
-          model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
-          contents: prompt,
-        }),
-        GEMINI_TIMEOUT_MS
-      );
-      return response.text;
-    } catch (err) {
-      const busy = /503|UNAVAILABLE|429|RESOURCE_EXHAUSTED/.test(err.message);
-      if (!busy || attempt === attempts) {
-        console.error("Gemini generateContent failed:", err.message);
-        throw new ServiceUnavailableError(
-          "The AI service is busy right now. Please try again in a moment."
-        );
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
-    }
-  }
+  // Gemini first; falls back to Codex when Gemini is busy (see llm.service.js)
+  return generateText(prompt);
 }
 
 export async function queryDocumentService({ documentId, userId, query, k = 5 }) {
