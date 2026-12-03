@@ -25,6 +25,28 @@ export const createQuestionValidation = [
   validationErrorHandler,
 ];
 
+export const generateQuestionDraftCoachValidation = [
+  body("title")
+    .optional()
+    .isString()
+    .withMessage("Title must be a string")
+    .bail()
+    .trim()
+    .isLength({ max: 255 })
+    .withMessage("Title must be no more than 255 characters"),
+  body("content")
+    .isString()
+    .withMessage("Question content must be a string")
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage("Question content is required")
+    .bail()
+    .isLength({ min: 10, max: 8000 })
+    .withMessage("Question content must be between 10 and 8000 characters"),
+  validationErrorHandler,
+];
+
 export const listQuestionValidation = [
   query("search")
     .optional()

@@ -15,6 +15,22 @@ export async function createQuestion({ title, content }) {
   }
 }
 
+export async function generateQuestionDraftCoach({ title, content }) {
+  try {
+    const response = await apiClient.post("/api/questions/draft-coach", {
+      title,
+      content,
+    });
+    return response.data.data;
+  } catch (error) {
+    const message =
+      error.response?.data?.message ||
+      error.response?.data?.msg ||
+      "Unable to get AI feedback. Please try again.";
+    throw new Error(message);
+  }
+}
+
 export async function getSingleQuestion(questionHash) {
   try {
     const response = await apiClient.get(`/api/questions/${questionHash}`);

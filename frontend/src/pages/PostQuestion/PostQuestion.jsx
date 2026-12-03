@@ -1,60 +1,70 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
-import { createQuestion } from '../../services/questions/question.service.js';
-import styles from './PostQuestion.module.css';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { CheckCircle2, Sparkles } from "lucide-react";
+import {
+  createQuestion,
+  generateQuestionDraftCoach,
+} from "../../services/questions/question.service.js";
+import styles from "./PostQuestion.module.css";
 
-const initialFormData = { title: '', content: '' };
-const initialFieldErrors = { title: '', content: '' };
+const initialFormData = { title: "", content: "" };
+const initialFieldErrors = { title: "", content: "" };
 
 function validateField(name, value) {
   const cleanValue = value.trim();
 
-  if (name === 'title') {
-    if (!cleanValue) return 'Question title is required.';
+  if (name === "title") {
+    if (!cleanValue) return "Question title is required.";
     if (cleanValue.length < 5) {
-      return 'Question title must be at least 5 characters.';
+      return "Question title must be at least 5 characters.";
     }
     if (cleanValue.length > 255) {
-      return 'Question title must be no more than 255 characters.';
+      return "Question title must be no more than 255 characters.";
     }
   }
 
-  if (name === 'content') {
-    if (!cleanValue) return 'Question content is required.';
+  if (name === "content") {
+    if (!cleanValue) return "Question content is required.";
     if (cleanValue.length < 10) {
-      return 'Question content must be at least 10 characters.';
+      return "Question content must be at least 10 characters.";
     }
   }
 
-  return '';
+  return "";
 }
 
 export default function PostQuestion() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState(initialFormData);
   const [fieldErrors, setFieldErrors] = useState(initialFieldErrors);
-  const [submitError, setSubmitError] = useState('');
+  const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCoaching, setIsCoaching] = useState(false);
+  const [coachError, setCoachError] = useState("");
+  const [coachFeedback, setCoachFeedback] = useState(null);
   const [postedQuestion, setPostedQuestion] = useState(null);
 
-  const handleChange = event => {
+  const handleChange = (event) => {
     const { name, value } = event.target;
-    setFormData(current => ({ ...current, [name]: value }));
-    setFieldErrors(current => ({
+    setFormData((current) => ({ ...current, [name]: value }));
+    setFieldErrors((current) => ({
       ...current,
       [name]: validateField(name, value),
     }));
-    setSubmitError('');
+    setSubmitError("");
+    setCoachError("");
+    setCoachFeedback(null);
   };
 
-  const handleSubmit = async event => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSubmitting || isCoaching) return;
+
     const title = formData.title.trim();
     const content = formData.content.trim();
     const errors = {
-      title: validateField('title', title),
-      content: validateField('content', content),
+      title: validateField("title", title),
+      content: validateField("content", content),
     };
 
     setFieldErrors(errors);
@@ -63,7 +73,7 @@ export default function PostQuestion() {
     }
 
     setIsSubmitting(true);
-    setSubmitError('');
+    setSubmitError("");
 
     try {
       const question = await createQuestion({ title, content });
@@ -75,10 +85,39 @@ export default function PostQuestion() {
     }
   };
 
+  const handleGetCoachFeedback = async () => {
+    if (isSubmitting || isCoaching) return;
+
+    const title = formData.title.trim();
+    const content = formData.content.trim();
+    const errors = {
+      title: validateField("title", title),
+      content: validateField("content", content),
+    };
+
+    setFieldErrors(errors);
+    if (errors.title || errors.content) return;
+
+    setIsCoaching(true);
+    setCoachError("");
+    setCoachFeedback(null);
+
+    try {
+      const feedback = await generateQuestionDraftCoach({ title, content });
+      setCoachFeedback(feedback);
+    } catch (requestError) {
+      setCoachError(requestError.message);
+    } finally {
+      setIsCoaching(false);
+    }
+  };
+
   const handleAskAnother = () => {
     setFormData(initialFormData);
     setFieldErrors(initialFieldErrors);
-    setSubmitError('');
+    setSubmitError("");
+    setCoachError("");
+    setCoachFeedback(null);
     setPostedQuestion(null);
   };
 
@@ -94,11 +133,13 @@ export default function PostQuestion() {
       </div>
 
       {postedQuestion ? (
-        <div className={styles.postQuestion__success} role='status'>
+        <div className={styles.postQuestion__success} role="status">
           <div className={styles.postQuestion__successIcon}>
-            <CheckCircle2 size={44} aria-hidden='true' />
+            <CheckCircle2 size={44} aria-hidden="true" />
           </div>
-          <h2 className={styles.postQuestion__successTitle}>Thread published</h2>
+          <h2 className={styles.postQuestion__successTitle}>
+            Thread published
+          </h2>
           <p className={styles.postQuestion__successDescription}>
             Your post is published and available to the forum. Share it with
             your study group or continue the discussion with your peers.
@@ -106,14 +147,14 @@ export default function PostQuestion() {
           <div className={styles.postQuestion__successActions}>
             <button
               className={styles.postQuestion__backButton}
-              type='button'
-              onClick={() => navigate('/dashboard')}
+              type="button"
+              onClick={() => navigate("/dashboard")}
             >
               Back to Dashboard
             </button>
             <button
               className={styles.postQuestion__submit}
-              type='button'
+              type="button"
               onClick={() =>
                 navigate(`/questions/${postedQuestion.questionHash}`)
               }
@@ -122,7 +163,7 @@ export default function PostQuestion() {
             </button>
             <button
               className={styles.postQuestion__anotherButton}
-              type='button'
+              type="button"
               onClick={handleAskAnother}
             >
               Ask Another
@@ -135,36 +176,43 @@ export default function PostQuestion() {
           onSubmit={handleSubmit}
           noValidate
         >
-          <label className={styles.postQuestion__label} htmlFor='question-title'>
+          <label
+            className={styles.postQuestion__label}
+            htmlFor="question-title"
+          >
             Title
-            <span className={styles.postQuestion__hint} id='question-title-hint'>
+            <span
+              className={styles.postQuestion__hint}
+              id="question-title-hint"
+            >
               Summarize your question in one sentence.
             </span>
             <input
-              id='question-title'
-              className={`${styles.postQuestion__input} ${fieldErrors.title ? styles['postQuestion__input--invalid'] : ''
-                }`}
-              name='title'
-              type='text'
+              id="question-title"
+              className={`${styles.postQuestion__input} ${
+                fieldErrors.title ? styles["postQuestion__input--invalid"] : ""
+              }`}
+              name="title"
+              type="text"
               value={formData.title}
               onChange={handleChange}
               aria-invalid={Boolean(fieldErrors.title)}
               aria-describedby={
                 fieldErrors.title
-                  ? 'question-title-hint question-title-error'
-                  : 'question-title-hint'
+                  ? "question-title-hint question-title-error"
+                  : "question-title-hint"
               }
               minLength={5}
               maxLength={255}
               required
-              disabled={isSubmitting}
-              placeholder='For example: How do I connect React to Express?'
+              disabled={isSubmitting || isCoaching}
+              placeholder="For example: How do I connect React to Express?"
             />
             {fieldErrors.title && (
               <span
                 className={styles.postQuestion__fieldError}
-                id='question-title-error'
-                role='alert'
+                id="question-title-error"
+                role="alert"
               >
                 {fieldErrors.title}
               </span>
@@ -174,37 +222,45 @@ export default function PostQuestion() {
             </span>
           </label>
 
-          <label className={styles.postQuestion__label} htmlFor='question-content'>
+          <label
+            className={styles.postQuestion__label}
+            htmlFor="question-content"
+          >
             Details
-            <span className={styles.postQuestion__hint} id='question-content-hint'>
-              Share what you tried, what happened, and any useful error messages.
+            <span
+              className={styles.postQuestion__hint}
+              id="question-content-hint"
+            >
+              Share what you tried, what happened, and any useful error
+              messages.
             </span>
             <textarea
-              id='question-content'
-              className={`${styles.postQuestion__textarea} ${fieldErrors.content
-                ? styles['postQuestion__textarea--invalid']
-                : ''
-                }`}
-              name='content'
+              id="question-content"
+              className={`${styles.postQuestion__textarea} ${
+                fieldErrors.content
+                  ? styles["postQuestion__textarea--invalid"]
+                  : ""
+              }`}
+              name="content"
               value={formData.content}
               onChange={handleChange}
               aria-invalid={Boolean(fieldErrors.content)}
               aria-describedby={
                 fieldErrors.content
-                  ? 'question-content-hint question-content-error'
-                  : 'question-content-hint'
+                  ? "question-content-hint question-content-error"
+                  : "question-content-hint"
               }
               minLength={10}
               required
-              disabled={isSubmitting}
+              disabled={isSubmitting || isCoaching}
               rows={9}
-              placeholder='Add the background and steps needed to understand your question...'
+              placeholder="Add the background and steps needed to understand your question..."
             />
             {fieldErrors.content && (
               <span
                 className={styles.postQuestion__fieldError}
-                id='question-content-error'
-                role='alert'
+                id="question-content-error"
+                role="alert"
               >
                 {fieldErrors.content}
               </span>
@@ -215,18 +271,51 @@ export default function PostQuestion() {
           </label>
 
           {submitError && (
-            <p className={styles.postQuestion__error} role='alert'>
+            <p className={styles.postQuestion__error} role="alert">
               {submitError}
             </p>
           )}
 
+          {coachError && (
+            <p className={styles.postQuestion__error} role="alert">
+              {coachError}
+            </p>
+          )}
+
+          {coachFeedback && (
+            <section
+              className={styles.postQuestion__coachPanel}
+              aria-live="polite"
+              aria-labelledby="draft-coach-title"
+            >
+              <h2 id="draft-coach-title">AI draft feedback</h2>
+              <p>{coachFeedback.feedback}</p>
+              {coachFeedback.tips.length > 0 && (
+                <ul>
+                  {coachFeedback.tips.map((tip, index) => (
+                    <li key={`${index}-${tip}`}>{tip}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
           <div className={styles.postQuestion__actions}>
             <button
-              className={styles.postQuestion__submit}
-              type='submit'
-              disabled={isSubmitting}
+              className={styles.postQuestion__coachButton}
+              type="button"
+              onClick={handleGetCoachFeedback}
+              disabled={isSubmitting || isCoaching}
             >
-              {isSubmitting ? 'Posting...' : 'Post question'}
+              <Sparkles size={17} aria-hidden="true" />
+              {isCoaching ? "Reviewing draft..." : "Get AI feedback"}
+            </button>
+            <button
+              className={styles.postQuestion__submit}
+              type="submit"
+              disabled={isSubmitting || isCoaching}
+            >
+              {isSubmitting ? "Posting..." : "Post question"}
             </button>
           </div>
         </form>
