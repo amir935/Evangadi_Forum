@@ -4,6 +4,7 @@ import {
   listQuestionsController,
   getSingleQuestionController,
   assessAnswerFitController,
+  generateQuestionDraftCoachController,
   getSimilarQuestionsController,
   searchQuestionsSemanticController,
 } from "../controller/question.controller.js";
@@ -12,6 +13,7 @@ import {
   listQuestionValidation,
   getSingleQuestionValidation,
   answerFitValidation,
+  generateQuestionDraftCoachValidation,
   similarQuestionsValidation,
   searchQuestionsValidation,
 } from "../validations/question.validation.js";
@@ -20,9 +22,18 @@ const router = express.Router();
 
 router.get("/", listQuestionValidation, listQuestionsController); // ← list / search / mine
 router.post("/", createQuestionValidation, createQuestionController);
+router.post(
+  "/draft-coach",
+  generateQuestionDraftCoachValidation,
+  generateQuestionDraftCoachController,
+);
 
 // Must stay ABOVE "/:questionHash", otherwise Express treats "search" as a hash
-router.get("/search", searchQuestionsValidation, searchQuestionsSemanticController); // T-11 AI search
+router.get(
+  "/search",
+  searchQuestionsValidation,
+  searchQuestionsSemanticController,
+); // T-11 AI search
 
 router.get(
   "/:questionHash/similar",
