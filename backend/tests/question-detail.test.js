@@ -1,7 +1,31 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
+import { validationResult } from "express-validator";
+import { createQuestionValidation } from "../src/api/questions/validations/question.validation.js";
+
+const validateQuestionText = async (body) => {
+  const req = { body };
+  for (const validation of createQuestionValidation.slice(0, -1)) {
+    await validation.run(req);
+  }
+  return validationResult(req).array();
+};
 
 describe("Question Detail & Answer Validation Rules", () => {
+  it("rejects numeric-only question text but allows numbers in a question", async () => {
+    const invalidErrors = await validateQuestionText({
+      title: "12345",
+      content: "1234567890",
+    });
+    assert.ok(invalidErrors.length > 0);
+
+    const validErrors = await validateQuestionText({
+      title: "How do I fix error 404?",
+      content: "My app displays error 404 when I open the dashboard.",
+    });
+    assert.deepStrictEqual(validErrors, []);
+  });
+
   it("validates 16-character hex questionHash regex", () => {
     const hexRegex = /^[a-f0-9]{16}$/;
     assert.strictEqual(hexRegex.test("a1b2c3d4e5f67890"), true);
