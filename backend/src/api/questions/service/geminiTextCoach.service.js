@@ -43,7 +43,9 @@ ${content}
 
 Give one brief overall feedback paragraph and 2 to 5 specific, actionable suggestions. Consider expected versus actual behavior, steps already tried, relevant code, exact error messages, and the environment. Respond only as JSON with this shape: {"feedback":"...","tips":["...","..."]}.`;
 
-  const text = await generateText(prompt);
+  const text = await generateText(prompt, {
+    geminiModel: process.env.GEMINI_TEXT_MODEL,
+  });
   return parseDraftCoachResponse(text || "");
 }
 

@@ -10,10 +10,8 @@ import { ServiceUnavailableError } from "../../utils/errors/index.js";
  */
 
 const TIMEOUT_MS = 25000;
-const GEMINI_TIMEOUT_MS = 15000; // give up on a slow Gemini sooner and switch provider
-const GEMINI_RETRIES = 1;        // 1 = no retry: switch provider as soon as Gemini is busy
-const CLAUDE_TIMEOUT_MS = 30000; // 1️⃣ was missing
-
+const GEMINI_TIMEOUT_MS = 15000; // give up on a slow Gemini sooner and switch to Codex
+const GEMINI_RETRIES = 2; // Two attempts total: one retry before switching providers
 
 const gemini = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
