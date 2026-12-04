@@ -53,6 +53,12 @@ export const listQuestionValidation = [
     .isString()
     .isLength({ max: 200 })
     .withMessage("Search is too long"),
+
+  query("mine")
+    .optional()
+    .isIn(["true", "false", "1", "0"])
+    .withMessage("Mine must be true, false, 1, or 0"),
+
   query("limit")
     .optional()
     .isInt({ min: 1, max: 200 })
