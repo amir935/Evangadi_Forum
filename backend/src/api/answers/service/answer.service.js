@@ -1,5 +1,6 @@
 import { safeExecute } from "../../../../db/config.js";
 import { BadRequestError, NotFoundError } from "../../../utils/errors/index.js";
+import { notifyNewAnswer } from "../../telegram/service/telegram.service.js";
 
 /**
  * Create a new answer to a question.
@@ -47,6 +48,13 @@ export async function createAnswerService({ questionId, content, userId }) {
   }
 
   const row = answerRows[0];
+
+
+  notifyNewAnswer({
+    questionId,
+    answererName: `${row.first_name} ${row.last_name}`,
+    answerContent: cleanContent,
+  }).catch((err) => console.error("[Telegram] answer notification failed:", err.message));
 
   return {
     id: row.answer_id,

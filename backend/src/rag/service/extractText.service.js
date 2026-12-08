@@ -8,7 +8,7 @@ export async function extractText(buffer, mimetype = "", filename = "") {
     const parser = new PDFParse({ data: buffer });
     try {
       const data = await parser.getText();
-      return data.text;
+      return data.text;     //jisjdfl;dskf;'lds;'flsd'iodop     odopaudpoadopasidopasidopaidpa
     } finally {
       await parser.destroy();
     }
