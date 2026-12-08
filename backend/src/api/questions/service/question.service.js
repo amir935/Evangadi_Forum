@@ -51,10 +51,7 @@ async function createQuestionService({ userId, title, body }) {
     [questionHash],
   );
 
-  // Save the question's embedding so /similar can find it. Runs in the
-  // background (no await) so posting stays fast, and .catch so a busy
-  // Gemini can never make posting fail. Re-run src/rag/scripts/indexAll.js
-  // later to fill in any question that failed here.
+
   indexQuestion(rows[0].question_id).catch((err) =>
     console.error("[T-11] Could not index question", rows[0].question_id, err.message),
   );
