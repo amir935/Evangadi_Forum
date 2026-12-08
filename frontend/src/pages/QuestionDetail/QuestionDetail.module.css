@@ -680,3 +680,96 @@
     width: 100%;
   }
 }
+
+/* Edit and Delete Answer Actions */
+.answerActions,
+.answerEditActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.answerEditBtn,
+.answerDeleteBtn,
+.answerSaveBtn,
+.answerCancelBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.answerEditBtn,
+.answerCancelBtn {
+  color: var(--ink-2);
+  background: var(--panel-2);
+}
+
+.answerEditBtn:hover,
+.answerCancelBtn:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.answerDeleteBtn {
+  color: #dc2626;
+  background: #fff;
+  border-color: #fecaca;
+}
+
+.answerDeleteBtn:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.answerSaveBtn {
+  color: #fff;
+  background: var(--orange);
+  border-color: var(--orange);
+}
+
+.answerSaveBtn:hover:not(:disabled) {
+  background: var(--orange-dark);
+}
+
+.answerSaveBtn:disabled,
+.answerCancelBtn:disabled,
+.answerDeleteBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Answer Editing Form */
+.editAnswerForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.editAnswerTextarea {
+  width: 100%;
+  min-height: 140px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--white);
+}
+
+.editAnswerTextarea:focus {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 1px var(--orange);
+}

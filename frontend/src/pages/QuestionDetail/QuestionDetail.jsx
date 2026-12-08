@@ -8,6 +8,10 @@ import {
   Sparkles,
   Link2,
   Check,
+  Pencil,
+  Trash2,
+  Save,
+  X,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import Avatar from "../../components/Avatar/Avatar.jsx";
@@ -16,7 +20,11 @@ import {
   assessAnswerFit,
   getSimilarQuestions,
 } from "../../services/questions/question.service.js";
-import { postAnswer } from "../../services/answers/answer.service.js";
+import {
+  postAnswer,
+  updateAnswer,
+  deleteAnswer,
+} from "../../services/answers/answer.service.js";
 import { formatDate } from "../../lib/format.js";
 import styles from "./QuestionDetail.module.css";
 
@@ -35,6 +43,13 @@ export default function QuestionDetail() {
   const [answerText, setAnswerText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+
+  // Edit and delete answer state
+  const [editingAnswerId, setEditingAnswerId] = useState(null);
+  const [editAnswerText, setEditAnswerText] = useState("");
+  const [isUpdatingAnswer, setIsUpdatingAnswer] = useState(false);
+  const [deletingAnswerId, setDeletingAnswerId] = useState(null);
+  const [answerActionError, setAnswerActionError] = useState("");
 
   // AI Fit state
   const [fitResult, setFitResult] = useState(null);
@@ -192,6 +207,82 @@ export default function QuestionDetail() {
     }
   };
 
+  // Start editing an answer
+  const handleEditAnswer = (answer) => {
+    setEditingAnswerId(answer.id);
+    setEditAnswerText(answer.content);
+    setAnswerActionError("");
+  };
+
+  // Cancel editing
+  const handleCancelEdit = () => {
+    setEditingAnswerId(null);
+    setEditAnswerText("");
+    setAnswerActionError("");
+  };
+
+  // Save the updated answer
+  const handleUpdateAnswer = async (e, answerId) => {
+    e.preventDefault();
+
+    const text = editAnswerText.trim();
+
+    if (text.length < 20 || isUpdatingAnswer) return;
+
+    setIsUpdatingAnswer(true);
+    setAnswerActionError("");
+
+    try {
+      const updatedAnswer = await updateAnswer(answerId, text);
+
+      setAnswers((prev) =>
+        prev.map((answer) =>
+          Number(answer.id) === Number(answerId) ? updatedAnswer : answer,
+        ),
+      );
+
+      setEditingAnswerId(null);
+      setEditAnswerText("");
+    } catch (err) {
+      setAnswerActionError(
+        err.message || "Failed to update answer. Please try again.",
+      );
+    } finally {
+      setIsUpdatingAnswer(false);
+    }
+  };
+
+  // Delete an answer
+  const handleDeleteAnswer = async (answerId) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this answer?",
+    );
+
+    if (!confirmed || deletingAnswerId !== null) return;
+
+    setDeletingAnswerId(answerId);
+    setAnswerActionError("");
+
+    try {
+      await deleteAnswer(answerId);
+
+      setAnswers((prev) =>
+        prev.filter((answer) => Number(answer.id) !== Number(answerId)),
+      );
+
+      setQuestion((prev) => ({
+        ...prev,
+        answerCount: Math.max(0, (prev.answerCount || 0) - 1),
+      }));
+    } catch (err) {
+      setAnswerActionError(
+        err.message || "Failed to delete answer. Please try again.",
+      );
+    } finally {
+      setDeletingAnswerId(null);
+    }
+  };
+
   // Loading state
   if (isLoading) {
     return (
@@ -306,19 +397,95 @@ export default function QuestionDetail() {
                 <article key={answer.id} className={styles.answerCard}>
                   <header className={styles.authorRow}>
                     <Avatar person={answer.author} size={38} />
+
                     <div className={styles.authorInfo}>
                       <span className={styles.authorName}>
                         {answer.author?.firstName} {answer.author?.lastName}
                       </span>
+
                       <span className={styles.postedDate}>
                         {formatDate(answer.createdAt)}
                       </span>
                     </div>
                   </header>
 
-                  <div className={styles.markdownBody}>
-                    <ReactMarkdown>{answer.content}</ReactMarkdown>
-                  </div>
+                  {answerActionError && editingAnswerId === answer.id && (
+                    <div className={styles.submitError} role="alert">
+                      {answerActionError}
+                    </div>
+                  )}
+
+                  {editingAnswerId === answer.id ? (
+                    <form
+                      onSubmit={(e) => handleUpdateAnswer(e, answer.id)}
+                      className={styles.editAnswerForm}
+                    >
+                      <textarea
+                        className={styles.editAnswerTextarea}
+                        value={editAnswerText}
+                        onChange={(e) => setEditAnswerText(e.target.value)}
+                        rows={6}
+                        required
+                      />
+
+                      <div className={styles.answerEditActions}>
+                        <button
+                          type="submit"
+                          className={styles.answerSaveBtn}
+                          disabled={
+                            editAnswerText.trim().length < 20 ||
+                            isUpdatingAnswer
+                          }
+                        >
+                          <Save size={14} />
+                          {isUpdatingAnswer ? "Saving..." : "Save"}
+                        </button>
+
+                        <button
+                          type="button"
+                          className={styles.answerCancelBtn}
+                          onClick={handleCancelEdit}
+                          disabled={isUpdatingAnswer}
+                        >
+                          <X size={14} />
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className={styles.markdownBody}>
+                        <ReactMarkdown>{answer.content}</ReactMarkdown>
+                      </div>
+
+                      {user?.id != null &&
+                        answer.author?.id != null &&
+                        Number(user.id) === Number(answer.author.id) && (
+                          <div className={styles.answerActions}>
+                            <button
+                              type="button"
+                              className={styles.answerEditBtn}
+                              onClick={() => handleEditAnswer(answer)}
+                            >
+                              <Pencil size={14} />
+                              Edit
+                            </button>
+
+                            <button
+                              type="button"
+                              className={styles.answerDeleteBtn}
+                              onClick={() => handleDeleteAnswer(answer.id)}
+                              disabled={deletingAnswerId !== null}
+                            >
+                              <Trash2 size={14} />
+                              {deletingAnswerId === answer.id
+                                ? "Deleting..."
+                                : "Delete"}
+                            </button>
+                          </div>
+                        )}
+                    </>
+                  )}
                 </article>
               ))
             )}
@@ -355,6 +522,7 @@ export default function QuestionDetail() {
                       >
                         B
                       </button>
+
                       <button
                         type="button"
                         className={styles.toolBtn}
@@ -365,6 +533,7 @@ export default function QuestionDetail() {
                       >
                         I
                       </button>
+
                       <button
                         type="button"
                         className={styles.toolBtn}
@@ -374,6 +543,7 @@ export default function QuestionDetail() {
                       >
                         {"</>"}
                       </button>
+
                       <button
                         type="button"
                         className={styles.toolBtn}

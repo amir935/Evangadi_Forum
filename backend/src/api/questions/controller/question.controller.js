@@ -1,6 +1,8 @@
 import { StatusCodes } from "http-status-codes";
 import {
   createQuestionService,
+  updateQuestionService,
+  deleteQuestionService,
   listQuestionsService,
   getSingleQuestionService,
   getSimilarQuestionsService,
@@ -20,6 +22,45 @@ export const createQuestionController = async (req, res, next) => {
       success: true,
       message: "Question posted successfully.",
       data: question,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+
+    const question = await updateQuestionService({
+      questionHash,
+      userId: req.user.id,
+      title: req.body.title,
+      body: req.body.content,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Question updated successfully.",
+      data: question,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteQuestionController = async (req, res, next) => {
+  try {
+    const { questionHash } = req.params;
+
+    await deleteQuestionService({
+      questionHash,
+      userId: req.user.id,
+    });
+
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Question deleted successfully.",
     });
   } catch (error) {
     next(error);

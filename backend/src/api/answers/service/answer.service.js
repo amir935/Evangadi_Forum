@@ -1,6 +1,10 @@
 import { safeExecute } from "../../../../db/config.js";
-import { BadRequestError, NotFoundError } from "../../../utils/errors/index.js";
-
+import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
+import {
+  BadRequestError,
+  NotFoundError,
+  ForbiddenError,
+} from "../../../utils/errors/index.js";
 /**
  * Create a new answer to a question.
  */
@@ -61,3 +65,117 @@ export async function createAnswerService({ questionId, content, userId }) {
     },
   };
 }
+
+/**
+ * Update an existing answer.
+ */
+export async function updateAnswerService({
+  answerId,
+  content,
+  userId,
+}) {
+  const cleanContent = content.trim();
+
+  // 1. Find the answer and its question
+  const answerRows = await safeExecute(
+    `SELECT answer_id, question_id, user_id
+     FROM answers
+     WHERE answer_id = ?`,
+    [answerId],
+  );
+
+  if (!answerRows || answerRows.length === 0) {
+    throw new NotFoundError("Answer not found");
+  }
+
+  const answer = answerRows[0];
+
+  // 2. Check ownership
+  if (Number(answer.user_id) !== Number(userId)) {
+    throw new ForbiddenError(
+      "You are not allowed to edit this answer",
+    );
+  }
+
+  // 3. Update the answer
+  await safeExecute(
+    `UPDATE answers
+     SET content = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE answer_id = ?`,
+    [cleanContent, answerId],
+  );
+
+  // 4. Refresh the question's AI embedding
+  indexQuestion(answer.question_id).catch((error) => {
+    console.error("Failed to refresh question embedding:", error);
+  });
+
+  // 5. Fetch the updated answer
+  const updatedRows = await safeExecute(
+    `SELECT a.answer_id, a.question_id, a.content,
+            a.created_at, a.updated_at,
+            u.user_id, u.first_name, u.last_name
+     FROM answers a
+     JOIN users u ON u.user_id = a.user_id
+     WHERE a.answer_id = ?`,
+    [answerId],
+  );
+
+  const row = updatedRows[0];
+
+  return {
+    id: row.answer_id,
+    questionId: row.question_id,
+    content: row.content,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    author: {
+      id: row.user_id,
+      firstName: row.first_name,
+      lastName: row.last_name,
+    },
+  };
+}
+
+/**
+ * Delete an existing answer.
+ */
+export async function deleteAnswerService({
+  answerId,
+  userId,
+}) {
+  // 1. Find the answer
+  const answerRows = await safeExecute(
+    `SELECT answer_id, question_id, user_id
+     FROM answers
+     WHERE answer_id = ?`,
+    [answerId],
+  );
+
+  if (!answerRows || answerRows.length === 0) {
+    throw new NotFoundError("Answer not found");
+  }
+
+  const answer = answerRows[0];
+
+  // 2. Check ownership
+  if (Number(answer.user_id) !== Number(userId)) {
+    throw new ForbiddenError(
+      "You are not allowed to delete this answer",
+    );
+  }
+
+  // 3. Delete the answer
+  await safeExecute(
+    `DELETE FROM answers WHERE answer_id = ?`,
+    [answerId],
+  );
+
+  // 4. Refresh the question's AI embedding
+  indexQuestion(answer.question_id).catch((error) => {
+    console.error("Failed to refresh question embedding:", error);
+  });
+
+  return { answerId };
+}
+

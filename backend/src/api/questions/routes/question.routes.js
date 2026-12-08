@@ -1,6 +1,8 @@
 import express from "express";
 import {
   createQuestionController,
+  updateQuestionController,
+  deleteQuestionController,
   listQuestionsController,
   getSingleQuestionController,
   assessAnswerFitController,
@@ -9,6 +11,7 @@ import {
 } from "../controller/question.controller.js";
 import {
   createQuestionValidation,
+  updateQuestionValidation,
   listQuestionValidation,
   getSingleQuestionValidation,
   answerFitValidation,
@@ -22,7 +25,11 @@ router.get("/", listQuestionValidation, listQuestionsController); // ← list / 
 router.post("/", createQuestionValidation, createQuestionController);
 
 // Must stay ABOVE "/:questionHash", otherwise Express treats "search" as a hash
-router.get("/search", searchQuestionsValidation, searchQuestionsSemanticController); // T-11 AI search
+router.get(
+  "/search",
+  searchQuestionsValidation,
+  searchQuestionsSemanticController,
+); // T-11 AI search
 
 router.get(
   "/:questionHash/similar",
@@ -38,6 +45,16 @@ router.get(
   "/:questionHash",
   getSingleQuestionValidation,
   getSingleQuestionController,
+);
+router.put(
+  "/:questionHash",
+  updateQuestionValidation,
+  updateQuestionController,
+);
+router.delete(
+  "/:questionHash",
+  getSingleQuestionValidation,
+  deleteQuestionController,
 );
 
 export default router;
