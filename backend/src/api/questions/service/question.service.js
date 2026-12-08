@@ -1,13 +1,18 @@
 import crypto from "node:crypto";
 import { safeExecute } from "../../../../db/config.js";
-import { NotFoundError, ServiceUnavailableError } from "../../../utils/errors/index.js";
+import {
+  NotFoundError,
+  ServiceUnavailableError,
+  ForbiddenError,
+} from "../../../utils/errors/index.js";
 import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
 import { embedText } from "../../../rag/service/embedding.service.js";
 import { notifyNewQuestion } from "../../telegram/service/telegram.service.js";
 
 
 // Minimum cosine similarity for /similar (0–1). Override with RECOMMEND_THRESHOLD in .env.
-export const RECOMMEND_THRESHOLD = Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
+export const RECOMMEND_THRESHOLD =
+  Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
 
 const QUESTION_SELECT = `
     SELECT q.question_id, q.question_hash, q.user_id, q.title, q.content, q.created_at, q.updated_at,
@@ -53,7 +58,11 @@ async function createQuestionService({ userId, title, body }) {
 
 
   indexQuestion(rows[0].question_id).catch((err) =>
-    console.error("[T-11] Could not index question", rows[0].question_id, err.message),
+    console.error(
+      "[T-11] Could not index question",
+      rows[0].question_id,
+      err.message,
+    ),
   );
 
 
@@ -66,6 +75,84 @@ async function createQuestionService({ userId, title, body }) {
   );
 
   return toQuestion(rows[0], userId);
+}
+
+async function updateQuestionService({ questionHash, userId, title, body }) {
+  const cleanTitle = title.trim();
+  const cleanBody = body.trim();
+
+  // 1. Find the question
+  const questionRows = await safeExecute(
+    `SELECT question_id, user_id
+     FROM questions
+     WHERE question_hash = ?`,
+    [questionHash],
+  );
+
+  if (!questionRows || questionRows.length === 0) {
+    throw new NotFoundError("Question not found");
+  }
+
+  const question = questionRows[0];
+
+  // 2. Check ownership
+  if (Number(question.user_id) !== Number(userId)) {
+    throw new ForbiddenError("You are not allowed to edit this question");
+  }
+
+  // 3. Update the question
+  await safeExecute(
+    `UPDATE questions
+     SET title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE question_id = ?`,
+    [cleanTitle, cleanBody, question.question_id],
+  );
+
+  // 4. Refresh the question embedding in the background
+  indexQuestion(question.question_id).catch((err) =>
+    console.error(
+      "[Question Update] Could not refresh embedding:",
+      err.message,
+    ),
+  );
+
+  // 5. Fetch the updated question
+  const updatedRows = await safeExecute(
+    `${QUESTION_SELECT} WHERE q.question_id = ?`,
+    [question.question_id],
+  );
+
+  return toQuestion(updatedRows[0], userId);
+}
+
+async function deleteQuestionService({ questionHash, userId }) {
+  // 1. Find the question
+  const questionRows = await safeExecute(
+    `SELECT question_id, user_id
+     FROM questions
+     WHERE question_hash = ?`,
+    [questionHash],
+  );
+
+  if (!questionRows || questionRows.length === 0) {
+    throw new NotFoundError("Question not found");
+  }
+
+  const question = questionRows[0];
+
+  // 2. Check whether the logged-in user owns this question
+  if (Number(question.user_id) !== Number(userId)) {
+    throw new ForbiddenError("You are not allowed to delete this question");
+  }
+
+  // 3. Delete the question
+  await safeExecute(`DELETE FROM questions WHERE question_id = ?`, [
+    question.question_id,
+  ]);
+
+  return {
+    questionHash,
+  };
 }
 
 function clampLimit(value, fallback, max) {
@@ -181,7 +268,8 @@ function cosineSimilarity(vecA, vecB) {
 /**
  * Get Similar Questions
  */
-const parseEmbedding = (raw) => (typeof raw === "string" ? JSON.parse(raw) : raw);
+const parseEmbedding = (raw) =>
+  typeof raw === "string" ? JSON.parse(raw) : raw;
 
 async function getSimilarQuestionsService({
   questionHash,
@@ -216,7 +304,11 @@ async function getSimilarQuestionsService({
       );
     } catch (err) {
       // Embedding service busy/down: return no recommendations rather than fake ones
-      console.error("[T-11] Could not index source question", sourceQuestionId, err.message);
+      console.error(
+        "[T-11] Could not index source question",
+        sourceQuestionId,
+        err.message,
+      );
     }
   }
 
@@ -266,7 +358,10 @@ async function rankQuestionsByVector(
     if (!Array.isArray(vec) || vec.length !== targetVec.length) continue; // different model/size
     const score = cosineSimilarity(targetVec, vec);
     if (score >= threshold) {
-      matches.push({ questionId: row.question_id, score: Number(score.toFixed(4)) });
+      matches.push({
+        questionId: row.question_id,
+        score: Number(score.toFixed(4)),
+      });
     }
   }
 
@@ -283,7 +378,10 @@ async function rankQuestionsByVector(
 
   return matches
     .filter((m) => rowById.has(m.questionId))
-    .map((m) => ({ ...toQuestion(rowById.get(m.questionId), currentUserId), score: m.score }));
+    .map((m) => ({
+      ...toQuestion(rowById.get(m.questionId), currentUserId),
+      score: m.score,
+    }));
 }
 
 /**
@@ -311,7 +409,11 @@ async function searchQuestionsSemanticService({
   }
 
   // 2–6. Compare against all question vectors, filter, sort, top k, add details
-  const results = await rankQuestionsByVector(queryVec, { k, threshold, currentUserId });
+  const results = await rankQuestionsByVector(queryVec, {
+    k,
+    threshold,
+    currentUserId,
+  });
 
   return {
     data: results,
@@ -327,6 +429,8 @@ async function searchQuestionsSemanticService({
 
 export {
   createQuestionService,
+  updateQuestionService,
+  deleteQuestionService,
   listQuestionsService,
   getSingleQuestionService,
   getSimilarQuestionsService,

@@ -1,6 +1,11 @@
 import { body, param, query } from "express-validator";
 import { validationErrorHandler } from "../../../middleware/validation-handler.js";
 
+const hasQuestionText = (value) => {
+  const text = value.trim();
+  return !/^(undefined|null|nan|n\/a)$/i.test(text) && /\p{L}/u.test(text);
+};
+
 export const createQuestionValidation = [
   body("title")
     .isString()
@@ -25,6 +30,45 @@ export const createQuestionValidation = [
   validationErrorHandler,
 ];
 
+export const updateQuestionValidation = [
+  param("questionHash")
+    .isString()
+    .withMessage("Question hash must be a string")
+    .bail()
+    .trim()
+    .matches(/^[a-f0-9]{16}$/)
+    .withMessage("Invalid question hash"),
+
+  body("title")
+    .isString()
+    .withMessage("Title must be a string")
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage("Title is required")
+    .bail()
+    .isLength({ min: 5, max: 255 })
+    .withMessage("Title must be between 5 and 255 characters")
+    .bail()
+    .custom(hasQuestionText)
+    .withMessage("Please include actual words"),
+
+  body("content")
+    .isString()
+    .withMessage("Question content must be a string")
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage("Question content is required")
+    .bail()
+    .isLength({ min: 10 })
+    .withMessage("Question content must be at least 10 characters")
+    .bail()
+    .custom(hasQuestionText)
+    .withMessage("Please include actual words"),
+
+  validationErrorHandler,
+];
 export const generateQuestionDraftCoachValidation = [
   body("title")
     .optional()

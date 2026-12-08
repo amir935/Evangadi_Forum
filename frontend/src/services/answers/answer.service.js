@@ -20,3 +20,40 @@ export async function postAnswer(questionId, content) {
     throw new Error(message);
   }
 }
+
+/**
+ * Update an existing answer.
+ * @param {number} answerId - ID of the answer being updated
+ * @param {string} content - Updated answer content
+ */
+export async function updateAnswer(answerId, content) {
+  try {
+    const response = await apiClient.put(`/api/answers/${answerId}`, {
+      content,
+    });
+    return response.data.data;
+  } catch (error) {
+    const message =
+      error.response?.data?.message ||
+      error.response?.data?.msg ||
+      "Failed to update answer. Please try again.";
+    throw new Error(message);
+  }
+}
+
+/**
+ * Delete an existing answer.
+ * @param {number} answerId - ID of the answer being deleted
+ */
+export async function deleteAnswer(answerId) {
+  try {
+    const response = await apiClient.delete(`/api/answers/${answerId}`);
+    return response.data.data;
+  } catch (error) {
+    const message =
+      error.response?.data?.message ||
+      error.response?.data?.msg ||
+      "Failed to delete answer. Please try again.";
+    throw new Error(message);
+  }
+}
