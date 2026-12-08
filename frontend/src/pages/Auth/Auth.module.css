@@ -300,9 +300,13 @@
 }
 
 .auth__labelLink {
+  padding: 0;
   font-size: var(--text-sm);
   color: var(--primary);
+  background: none;
+  border: none;
   text-decoration: none;
+  cursor: pointer;
   transition: var(--transition-fast);
 }
 

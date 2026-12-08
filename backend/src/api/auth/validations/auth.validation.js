@@ -42,3 +42,29 @@ export const loginValidation = [
 
   validationErrorHandler,
 ];
+
+export const forgotPasswordValidation = [
+  body('email')
+    .notEmpty()
+    .withMessage('Email is required')
+    .isEmail()
+    .withMessage('A valid email address is required')
+    .normalizeEmail(),
+  validationErrorHandler,
+];
+
+export const resetPasswordValidation = [
+  body('token')
+    .isString()
+    .withMessage('Reset token is required')
+    .bail()
+    .matches(/^[a-f0-9]{64}$/)
+    .withMessage('Reset token is invalid'),
+  body('password')
+    .isString()
+    .withMessage('Password is required')
+    .bail()
+    .isLength({ min: 6 })
+    .withMessage('Password must be at least 6 characters long'),
+  validationErrorHandler,
+];

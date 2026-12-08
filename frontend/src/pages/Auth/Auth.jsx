@@ -14,6 +14,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { authService } from '../../services/auth/auth.service.js';
 import styles from './Auth.module.css';
 
 export default function Auth() {
@@ -21,6 +22,7 @@ export default function Auth() {
   const location = useLocation();
   const { register, login } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
 
   // Registration form state
   const [firstName, setFirstName] = useState('');
@@ -50,6 +52,21 @@ export default function Auth() {
 
     if (!emailPattern.test(normalizedEmail)) {
       setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (isForgotPassword) {
+      setLoading(true);
+      try {
+        await authService.requestPasswordReset(normalizedEmail);
+        setSuccessMessage(
+          'If an account exists for that email, reset instructions will be sent.',
+        );
+      } catch (err) {
+        setError(err.message || 'Unable to request a password reset.');
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -225,7 +242,13 @@ export default function Auth() {
         <div className={styles.auth__formContainer}>
           <AnimatePresence mode='wait'>
             <Motion.div
-              key={isLogin ? 'login' : 'register'}
+              key={
+                isForgotPassword
+                  ? 'forgot-password'
+                  : isLogin
+                    ? 'login'
+                    : 'register'
+              }
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
@@ -233,17 +256,23 @@ export default function Auth() {
             >
               <div className={styles.auth__formHeader}>
                 <h2 className={styles.auth__formTitle}>
-                  {isLogin ? 'Sign in to your account' : 'Create an account'}
+                  {isForgotPassword
+                    ? 'Reset your password'
+                    : isLogin
+                      ? 'Sign in to your account'
+                      : 'Create an account'}
                 </h2>
                 <p className={styles.auth__formSubtitle}>
-                  {isLogin
-                    ? 'Enter your email address and password to continue.'
-                    : 'Complete the form below to create your account.'}
+                  {isForgotPassword
+                    ? 'Enter the email address you used to register. If an account exists, we’ll send reset instructions.'
+                    : isLogin
+                      ? 'Enter your email address and password to continue.'
+                      : 'Complete the form below to create your account.'}
                 </p>
               </div>
 
               <form className={styles.auth__form} onSubmit={handleSubmit}>
-                {!isLogin && (
+                {!isLogin && !isForgotPassword && (
                   <>
                     <div className={styles.auth__inputGroup}>
                       <label htmlFor='firstName' className={styles.auth__label}>
@@ -289,38 +318,55 @@ export default function Auth() {
                   />
                 </div>
 
-                <div className={styles.auth__inputGroup}>
-                  <div className={styles.auth__labelRow}>
-                    <label htmlFor='password' className={styles.auth__label}>
-                      Password
-                    </label>
-                  </div>
-                  <div className={styles.auth__passwordWrap}>
-                    <input
-                      id='password'
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder='••••••••'
-                      className={`${styles.auth__input} ${styles.auth__inputPassword}`}
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                    />
-                    <button
-                      type='button'
-                      className={styles.auth__passwordToggle}
-                      onClick={() => setShowPassword(v => !v)}
-                      aria-label={
-                        showPassword ? 'Hide password' : 'Show password'
-                      }
-                      aria-pressed={showPassword}
-                    >
-                      {showPassword ? (
-                        <EyeOff size={18} aria-hidden />
-                      ) : (
-                        <Eye size={18} aria-hidden />
+                {!isForgotPassword && (
+                  <div className={styles.auth__inputGroup}>
+                    <div className={styles.auth__labelRow}>
+                      <label htmlFor='password' className={styles.auth__label}>
+                        Password
+                      </label>
+                      {isLogin && (
+                        <button
+                          type='button'
+                          className={styles.auth__labelLink}
+                          onClick={() => {
+                            setIsForgotPassword(true);
+                            setError(null);
+                            setSuccessMessage(null);
+                            setPassword('');
+                            setShowPassword(false);
+                          }}
+                        >
+                          Forgot password?
+                        </button>
                       )}
-                    </button>
+                    </div>
+                    <div className={styles.auth__passwordWrap}>
+                      <input
+                        id='password'
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder='••••••••'
+                        className={`${styles.auth__input} ${styles.auth__inputPassword}`}
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                      />
+                      <button
+                        type='button'
+                        className={styles.auth__passwordToggle}
+                        onClick={() => setShowPassword(v => !v)}
+                        aria-label={
+                          showPassword ? 'Hide password' : 'Show password'
+                        }
+                        aria-pressed={showPassword}
+                      >
+                        {showPassword ? (
+                          <EyeOff size={18} aria-hidden />
+                        ) : (
+                          <Eye size={18} aria-hidden />
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {successMessage && (
                   <div className={styles.auth__success}>{successMessage}</div>
@@ -336,9 +382,11 @@ export default function Auth() {
                   >
                     {loading
                       ? 'Processing...'
-                      : isLogin
-                      ? 'Sign In'
-                      : 'Create Account'}
+                      : isForgotPassword
+                        ? 'Send reset link'
+                        : isLogin
+                          ? 'Sign In'
+                          : 'Create Account'}
                     {!loading && (
                       <ArrowRight
                         size={16}
@@ -360,15 +408,35 @@ export default function Auth() {
 
               <footer className={styles.auth__formFooter}>
                 <p className={styles.auth__formFooterText}>
-                  {isLogin
-                    ? "Don't have an account?"
-                    : 'Already have an account?'}
-                  <button
-                    onClick={() => setIsLogin(!isLogin)}
-                    className={styles.auth__formFooterLink}
-                  >
-                    {isLogin ? 'Create an account' : 'Back to sign in'}
-                  </button>
+                  {isForgotPassword ? (
+                    <>
+                      Remember your password?
+                      <button
+                        type='button'
+                        onClick={() => {
+                          setIsForgotPassword(false);
+                          setError(null);
+                          setSuccessMessage(null);
+                        }}
+                        className={styles.auth__formFooterLink}
+                      >
+                        Back to sign in
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {isLogin
+                        ? "Don't have an account?"
+                        : 'Already have an account?'}
+                      <button
+                        type='button'
+                        onClick={() => setIsLogin(!isLogin)}
+                        className={styles.auth__formFooterLink}
+                      >
+                        {isLogin ? 'Create an account' : 'Back to sign in'}
+                      </button>
+                    </>
+                  )}
                 </p>
               </footer>
             </Motion.div>
