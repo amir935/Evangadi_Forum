@@ -80,6 +80,8 @@ export function AuthProvider({ children }) {
     isAuthenticated: !!user,
   };
 
+
+  // puts those children inside the context provider
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

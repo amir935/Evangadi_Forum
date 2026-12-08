@@ -32,7 +32,7 @@ _The foundation of user access. Both backend APIs and frontend pages are impleme
 - [x] **Task Name**: AuthContext + ProtectedRoute (`T-08`)
   - **Description**: Create the global React authentication context and route guards to protect authenticated pages from unauthorized access.
 
-- [] **Task Name**: Public Landing Page (`T-00`)
+- [x] **Task Name**: Public Landing Page (`T-00`)
   - **Description**: Build the unauthenticated `/` homepage to market the application and direct users to sign up or log in.
   - **Reference**: `/public/task-landing.md`
 

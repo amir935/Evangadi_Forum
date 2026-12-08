@@ -22,6 +22,9 @@ const claude = process.env.ANTHROPIC_API_KEY
   ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   : null;
 
+//withTimeout makes sure you never wait forever for a slow AI. If the AI hasn't answered within ms milliseconds,
+//  it gives up with an error, so your code can move on to the next provider.
+
 const withTimeout = (promise, ms, label) =>
   Promise.race([
     promise,
@@ -30,38 +33,40 @@ const withTimeout = (promise, ms, label) =>
     ),
   ]);
 
+//first serve , first successfull
+
 const isBusy = (err) =>
   /503|UNAVAILABLE|429|RESOURCE_EXHAUSTED|overloaded|timed out/i.test(err?.message ?? "");
 
 
-async function callClaude(prompt) {
-  if (!claude) throw new Error("ANTHROPIC_API_KEY is not set");
+// async function callClaude(prompt) {
+//   if (!claude) throw new Error("ANTHROPIC_API_KEY is not set");
 
-  const response = await claude.beta.messages.create(
-    {
-      model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
-      max_tokens: 16000,
-      output_config: { effort: "low" },
-      messages: [{ role: "user", content: prompt }],
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    },
-    { timeout: CLAUDE_TIMEOUT_MS },
-  );
+//   const response = await claude.beta.messages.create(
+//     {
+//       model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
+//       max_tokens: 16000,
+//       output_config: { effort: "low" },
+//       messages: [{ role: "user", content: prompt }],
+//       betas: ["server-side-fallback-2026-07-01"],
+//       fallbacks: "default",
+//     },
+//     { timeout: CLAUDE_TIMEOUT_MS },
+//   );
 
-  if (response.stop_reason === "refusal") {
-    throw new Error("Claude declined this request");
-  }
+//   if (response.stop_reason === "refusal") {
+//     throw new Error("Claude declined this request");
+//   }
 
 
-  const text = response.content
-    .filter((block) => block.type === "text")
-    .map((block) => block.text)
-    .join("");
+//   const text = response.content
+//     .filter((block) => block.type === "text")
+//     .map((block) => block.text)
+//     .join("");
 
-  if (!text) throw new Error("Claude returned an empty answer");
-  return text;
-}
+//   if (!text) throw new Error("Claude returned an empty answer");
+//   return text;
+// }
 
 
 async function callGemini(prompt, { model } = {}) {
@@ -88,6 +93,8 @@ async function callGemini(prompt, { model } = {}) {
 
 async function callCodex(prompt) {
   const { AI_BASE_URL, AI_API_KEY, AI_MODEL } = process.env;
+
+
   if (!AI_BASE_URL || !AI_API_KEY || !AI_MODEL) {
     throw new Error("Codex is not configured (AI_BASE_URL, AI_API_KEY, AI_MODEL)");
   }
@@ -112,6 +119,9 @@ async function callCodex(prompt) {
 
   const data = await res.json();
   const text = data?.choices?.[0]?.message?.content;
+  console.log(data);
+
+
   if (!text) throw new Error("Codex returned an empty answer");
   return text;
 }

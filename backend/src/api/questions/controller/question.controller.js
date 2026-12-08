@@ -9,7 +9,10 @@ import {
   searchQuestionsSemanticService,
   RECOMMEND_THRESHOLD,
 } from "../service/question.service.js";
-import { assessAnswerAgainstQuestionService } from "../service/geminiTextCoach.service.js";
+import {
+  assessAnswerAgainstQuestionService,
+  generateQuestionDraftCoachService,
+} from "../service/geminiTextCoach.service.js";
 
 export const createQuestionController = async (req, res, next) => {
   try {
@@ -111,6 +114,22 @@ export const assessAnswerFitController = async (req, res, next) => {
     res.status(StatusCodes.OK).json({
       success: true,
       message: "Answer fit assessed",
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const generateQuestionDraftCoachController = async (req, res, next) => {
+  try {
+    const data = await generateQuestionDraftCoachService({
+      title: req.body.title,
+      content: req.body.content,
+    });
+    res.status(StatusCodes.OK).json({
+      success: true,
+      message: "Draft suggestions generated",
       data,
     });
   } catch (error) {

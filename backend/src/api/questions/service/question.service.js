@@ -7,6 +7,8 @@ import {
 } from "../../../utils/errors/index.js";
 import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
 import { embedText } from "../../../rag/service/embedding.service.js";
+import { notifyNewQuestion } from "../../telegram/service/telegram.service.js";
+
 
 // Minimum cosine similarity for /similar (0–1). Override with RECOMMEND_THRESHOLD in .env.
 export const RECOMMEND_THRESHOLD =
@@ -64,6 +66,15 @@ async function createQuestionService({ userId, title, body }) {
       rows[0].question_id,
       err.message,
     ),
+  );
+
+
+    notifyNewQuestion({
+    askerId: userId,
+    askerName: `${rows[0].first_name} ${rows[0].last_name}`,
+    title: cleanTitle,
+  }).catch((err) =>
+    console.error("[Telegram] new-question notification failed:", err.message),
   );
 
   return toQuestion(rows[0], userId);
@@ -307,15 +318,12 @@ async function getSimilarQuestionsService({
   // 3–6. Compare against every other question, filter, sort, top k, add details
   const results =
     sourceVectorRows.length > 0
-      ? await rankQuestionsByVector(
-          parseEmbedding(sourceVectorRows[0].embedding),
-          {
-            k,
-            threshold,
-            currentUserId,
-            excludeQuestionId: sourceQuestionId,
-          },
-        )
+      ? await rankQuestionsByVector(parseEmbedding(sourceVectorRows[0].embedding), {
+        k,
+        threshold,
+        currentUserId,
+        excludeQuestionId: sourceQuestionId,
+      })
       : [];
 
   return {

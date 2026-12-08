@@ -33,6 +33,8 @@ Question: ${question}`;
 
 export async function answerFromDocument(documentId, userId, question) {
     const matches = await searchDocument(documentId, userId, question, 4);
+    console.log(matches);
+
     const good = matches.filter((m) => m.score > 0.5);
 
     if (good.length === 0) {

@@ -1,7 +1,5 @@
 import { apiClient } from "../core/api.client.js";
 
-const AI_REQUEST_TIMEOUT_MS = 60_000;
-
 export async function createQuestion({ title, content }) {
   try {
     const response = await apiClient.post("/api/questions", { title, content });
@@ -22,7 +20,7 @@ export async function generateQuestionDraftCoach({ title, content }) {
     const response = await apiClient.post(
       "/api/questions/draft-coach",
       { title, content },
-      { timeout: AI_REQUEST_TIMEOUT_MS },
+      { timeout: 60000 }, // AI can be slow → wait up to 60 s (default is 10 s)
     );
     return response.data.data;
   } catch (error) {
@@ -54,7 +52,6 @@ export async function assessAnswerFit(questionHash, answerText) {
       {
         answerText,
       },
-      { timeout: AI_REQUEST_TIMEOUT_MS },
     );
     return response.data.data;
   } catch (error) {

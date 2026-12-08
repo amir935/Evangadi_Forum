@@ -16,12 +16,7 @@ export const createQuestionValidation = [
     .withMessage("Title is required")
     .bail()
     .isLength({ min: 5, max: 255 })
-    .withMessage("Title must be between 5 and 255 characters")
-    .bail()
-    .custom(hasQuestionText)
-    .withMessage(
-      "Please include words; numbers or punctuation alone aren't enough",
-    ),
+    .withMessage("Title must be between 5 and 255 characters"),
   body("content")
     .isString()
     .withMessage("Question content must be a string")
@@ -31,12 +26,7 @@ export const createQuestionValidation = [
     .withMessage("Question content is required")
     .bail()
     .isLength({ min: 10 })
-    .withMessage("Question content must be at least 10 characters")
-    .bail()
-    .custom(hasQuestionText)
-    .withMessage(
-      "Please include words; numbers or punctuation alone aren't enough",
-    ),
+    .withMessage("Question content must be at least 10 characters"),
   validationErrorHandler,
 ];
 
@@ -107,12 +97,6 @@ export const listQuestionValidation = [
     .isString()
     .isLength({ max: 200 })
     .withMessage("Search is too long"),
-
-  query("mine")
-    .optional()
-    .isIn(["true", "false", "1", "0"])
-    .withMessage("Mine must be true, false, 1, or 0"),
-
   query("limit")
     .optional()
     .isInt({ min: 1, max: 200 })

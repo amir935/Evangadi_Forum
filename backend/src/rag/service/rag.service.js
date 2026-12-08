@@ -9,6 +9,7 @@ import {
 import { embedText } from "./embedding.service.js";
 import { generateText } from "./llm.service.js";
 import { extractText } from "./extractText.service.js";
+import { SkillReadBlockedUndecryptableError } from "@anthropic-ai/sdk/resources/index.mjs";
 
 export const UPLOAD_ROOT = path.resolve("uploads/rag");
 const CHUNK_SIZE = 1000;
@@ -28,6 +29,8 @@ export function chunkText(text, size = CHUNK_SIZE, overlap = CHUNK_OVERLAP) {
   }
   return chunks;
 }
+
+
 
 async function getDocumentRow(documentId) {
   const rows = await safeExecute("SELECT * FROM documents WHERE document_id = ?", [documentId]);
@@ -119,6 +122,9 @@ async function rankChunks(documentId, queryText, k) {
       WHERE c.document_id = ? AND v.status = 'ready'`,
     [documentId]
   );
+
+  console.log(rows);
+
 
   return rows
     .map((r) => ({
