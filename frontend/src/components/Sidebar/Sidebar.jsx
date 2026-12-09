@@ -1,8 +1,9 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LogOut, MessageSquare, FileText } from 'lucide-react';
+import { LayoutDashboard, LogOut, MessageSquare, FileText, Send } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import styles from './Sidebar.module.css';
-
+import { getTelegramLink } from '../../services/telegram/telegram.service.js';
+import { useState } from 'react';
 /**
  * Primary navigation: paths must match `App.jsx` routes.
  * Add rows here when you ship new sections (e.g. Admin, Bookmarks).
@@ -16,6 +17,18 @@ const NAV_ITEMS = [
 export default function Sidebar() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [connecting, setConnecting] = useState(false);
+  const handleConnectTelegram = async () => {
+    setConnecting(true);
+    try {
+      const url = await getTelegramLink();
+      window.open(url, '_blank', 'noopener');
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   return (
     <aside className={styles.sidebar}>
@@ -52,10 +65,9 @@ export default function Sidebar() {
             <NavLink
               to={item.path}
               className={({ isActive }) =>
-                `${styles.sidebar__link} ${
-                  isActive
-                    ? styles['sidebar__link--active']
-                    : styles['sidebar__link--inactive']
+                `${styles.sidebar__link} ${isActive
+                  ? styles['sidebar__link--active']
+                  : styles['sidebar__link--inactive']
                 }`
               }
             >
@@ -63,11 +75,10 @@ export default function Sidebar() {
                 <>
                   <item.icon
                     size={18}
-                    className={`${styles.sidebar__icon} ${
-                      isActive
-                        ? styles['sidebar__icon--active']
-                        : styles['sidebar__icon--inactive']
-                    }`}
+                    className={`${styles.sidebar__icon} ${isActive
+                      ? styles['sidebar__icon--active']
+                      : styles['sidebar__icon--inactive']
+                      }`}
                   />
                   <span>{item.label}</span>
                 </>
@@ -77,7 +88,20 @@ export default function Sidebar() {
         ))}
       </nav>
 
+
+
+
       <div className={styles.sidebar__footer}>
+
+        <button
+          type='button'
+          onClick={handleConnectTelegram}
+          disabled={connecting}
+          className={styles.sidebar__telegram}
+        >
+          <Send size={16} />
+          <span>{connecting ? 'Opening…' : 'Connect Telegram'}</span>
+        </button>
         <button
           type='button'
           onClick={() => navigate('/questions/ask')}
@@ -92,8 +116,7 @@ export default function Sidebar() {
               <img
                 src={
                   user?.avatar ||
-                  `https://ui-avatars.com/api/?name=${
-                    user?.firstName || 'User'
+                  `https://ui-avatars.com/api/?name=${user?.firstName || 'User'
                   }+${user?.lastName || ''}&background=random`
                 }
                 alt={`${user?.firstName} ${user?.lastName}`}

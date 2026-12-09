@@ -3,10 +3,7 @@ import { validationErrorHandler } from "../../../middleware/validation-handler.j
 
 const hasQuestionText = (value) => {
   const text = value.trim();
-  return (
-    !/^(undefined|null|nan|n\/a)$/i.test(text) &&
-    /\p{L}/u.test(text)
-  );
+  return !/^(undefined|null|nan|n\/a)$/i.test(text) && /\p{L}/u.test(text);
 };
 
 export const createQuestionValidation = [
@@ -19,10 +16,43 @@ export const createQuestionValidation = [
     .withMessage("Title is required")
     .bail()
     .isLength({ min: 5, max: 255 })
+    .withMessage("Title must be between 5 and 255 characters"),
+  body("content")
+    .isString()
+    .withMessage("Question content must be a string")
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage("Question content is required")
+    .bail()
+    .isLength({ min: 10 })
+    .withMessage("Question content must be at least 10 characters"),
+  validationErrorHandler,
+];
+
+export const updateQuestionValidation = [
+  param("questionHash")
+    .isString()
+    .withMessage("Question hash must be a string")
+    .bail()
+    .trim()
+    .matches(/^[a-f0-9]{16}$/)
+    .withMessage("Invalid question hash"),
+
+  body("title")
+    .isString()
+    .withMessage("Title must be a string")
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage("Title is required")
+    .bail()
+    .isLength({ min: 5, max: 255 })
     .withMessage("Title must be between 5 and 255 characters")
     .bail()
     .custom(hasQuestionText)
-    .withMessage("Please include words; numbers or punctuation alone aren't enough"),
+    .withMessage("Please include actual words"),
+
   body("content")
     .isString()
     .withMessage("Question content must be a string")
@@ -35,10 +65,10 @@ export const createQuestionValidation = [
     .withMessage("Question content must be at least 10 characters")
     .bail()
     .custom(hasQuestionText)
-    .withMessage("Please include words; numbers or punctuation alone aren't enough"),
+    .withMessage("Please include actual words"),
+
   validationErrorHandler,
 ];
-
 export const generateQuestionDraftCoachValidation = [
   body("title")
     .optional()
@@ -67,12 +97,6 @@ export const listQuestionValidation = [
     .isString()
     .isLength({ max: 200 })
     .withMessage("Search is too long"),
-
-  query("mine")
-    .optional()
-    .isIn(["true", "false", "1", "0"])
-    .withMessage("Mine must be true, false, 1, or 0"),
-
   query("limit")
     .optional()
     .isInt({ min: 1, max: 200 })

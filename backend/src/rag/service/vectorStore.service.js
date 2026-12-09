@@ -91,6 +91,8 @@ export async function searchDocument(documentId, userId, question, k = 4) {
         [documentId, userId]
     );
 
+    console.log(rows);
+
     return rows
         .map((r) => ({
             chunkIndex: r.chunk_index,

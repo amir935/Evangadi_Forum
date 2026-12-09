@@ -2,7 +2,9 @@ import express from 'express';
 import { db } from './db/config.js';
 import { mainRouter } from './src/api/routes.js';
 import { errorHandler } from './src/middleware/error-handler.js';
+import { startTelegramPolling } from './src/api/telegram/telegram.poller.js';
 import cors from 'cors';
+
 
 const app = express();
 const port = process.env.PORT || 3777;
@@ -36,6 +38,7 @@ const startServer = async () => {
         process.exit(1);
       }
       console.log(`Server running on port http://localhost:${port}`);
+      startTelegramPolling();
     });
   } catch (error) {
     console.error(

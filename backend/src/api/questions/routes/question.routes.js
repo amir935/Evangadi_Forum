@@ -1,6 +1,8 @@
 import express from "express";
 import {
   createQuestionController,
+  updateQuestionController,
+  deleteQuestionController,
   listQuestionsController,
   getSingleQuestionController,
   assessAnswerFitController,
@@ -10,6 +12,7 @@ import {
 } from "../controller/question.controller.js";
 import {
   createQuestionValidation,
+  updateQuestionValidation,
   listQuestionValidation,
   getSingleQuestionValidation,
   answerFitValidation,
@@ -49,6 +52,16 @@ router.get(
   "/:questionHash",
   getSingleQuestionValidation,
   getSingleQuestionController,
+);
+router.put(
+  "/:questionHash",
+  updateQuestionValidation,
+  updateQuestionController,
+);
+router.delete(
+  "/:questionHash",
+  getSingleQuestionValidation,
+  deleteQuestionController,
 );
 
 export default router;
