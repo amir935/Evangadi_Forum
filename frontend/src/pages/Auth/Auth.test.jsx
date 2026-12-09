@@ -14,6 +14,7 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../services/auth/auth.service.js', () => ({
   authService: {
     requestPasswordReset: vi.fn(),
+    resetPassword: vi.fn(),
   },
 }));
 
@@ -43,7 +44,7 @@ describe('Auth forgot-password mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
 
     expect(
-      await screen.findByRole('button', { name: 'Send reset link' }),
+      await screen.findByRole('button', { name: 'Send OTP' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('current-path')).toHaveTextContent('/auth');
     expect(screen.getByDisplayValue('Learner@Example.com')).toBeInTheDocument();
@@ -51,14 +52,25 @@ describe('Auth forgot-password mode', () => {
       screen.queryByLabelText('Password'),
     ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
 
-    expect(await screen.findByText(/If an account exists for that email/))
+    expect(await screen.findByText(/A 4-digit OTP has been sent/))
       .toBeInTheDocument();
     expect(authService.requestPasswordReset).toHaveBeenCalledWith(
       'learner@example.com',
     );
-    expect(screen.getByDisplayValue('Learner@Example.com')).toBeInTheDocument();
+    expect(screen.getByLabelText('4-digit OTP')).toBeInTheDocument();
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Confirm new password'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('4-digit OTP'), {
+      target: { value: '1234' },
+    });
+
+    expect(screen.getByLabelText('New password')).toBeInTheDocument();
+    expect(screen.getByLabelText('Confirm new password')).toBeInTheDocument();
     expect(screen.getByTestId('current-path')).toHaveTextContent('/auth');
   });
 });

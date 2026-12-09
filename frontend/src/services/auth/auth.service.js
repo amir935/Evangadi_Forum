@@ -42,10 +42,11 @@ async function requestPasswordReset(email) {
   }
 }
 
-async function resetPassword({ token, password }) {
+async function resetPassword({ email, otp, password }) {
   try {
     const response = await apiClient.post('/api/auth/reset-password', {
-      token,
+      email,
+      otp,
       password,
     });
     return response.data;

@@ -17,12 +17,23 @@ import { useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../services/auth/auth.service.js';
 import styles from './Auth.module.css';
 
+const PASSWORD_POLICY_MESSAGE =
+  'Use at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a special character.';
+const PASSWORD_POLICY_REGEX =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+
 export default function Auth() {
   const navigate = useNavigate();
   const location = useLocation();
   const { register, login } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
+  const [otpRequested, setOtpRequested] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [confirmResetPassword, setConfirmResetPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [showConfirmResetPassword, setShowConfirmResetPassword] = useState(false);
 
   // Registration form state
   const [firstName, setFirstName] = useState('');
@@ -56,12 +67,54 @@ export default function Auth() {
     }
 
     if (isForgotPassword) {
+      if (otpRequested) {
+        if (!/^\d{4}$/.test(otp)) {
+          setError('Enter the 4-digit OTP from your email.');
+          return;
+        }
+        if (!PASSWORD_POLICY_REGEX.test(resetPassword)) {
+          setError(PASSWORD_POLICY_MESSAGE);
+          return;
+        }
+        if (resetPassword !== confirmResetPassword) {
+          setError('The passwords do not match.');
+          return;
+        }
+
+        setLoading(true);
+        try {
+          await authService.resetPassword({
+            email: normalizedEmail,
+            otp,
+            password: resetPassword,
+          });
+          setSuccessMessage(
+            'Your password has been reset. You can now sign in.',
+          );
+          setOtpRequested(false);
+          setOtp('');
+          setResetPassword('');
+          setConfirmResetPassword('');
+          setShowResetPassword(false);
+          setShowConfirmResetPassword(false);
+          setTimeout(() => {
+            setIsForgotPassword(false);
+            setIsLogin(true);
+            setSuccessMessage(null);
+          }, 1500);
+        } catch (err) {
+          setError(err.message || 'Unable to reset the password.');
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
+
       setLoading(true);
       try {
         await authService.requestPasswordReset(normalizedEmail);
-        setSuccessMessage(
-          'If an account exists for that email, reset instructions will be sent.',
-        );
+        setOtpRequested(true);
+        setSuccessMessage('A 4-digit OTP has been sent to your email.');
       } catch (err) {
         setError(err.message || 'Unable to request a password reset.');
       } finally {
@@ -95,8 +148,8 @@ export default function Auth() {
         setError('Last name must be at least 3 characters long.');
         return;
       }
-      if (password.length < 6) {
-        setError('Password must be at least 6 characters long.');
+      if (!PASSWORD_POLICY_REGEX.test(password)) {
+        setError(PASSWORD_POLICY_MESSAGE);
         return;
       }
     }
@@ -142,6 +195,22 @@ export default function Auth() {
       }
     } catch (err) {
       setError(err.message || 'An unexpected error occurred.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    const normalizedEmail = email.trim().toLowerCase();
+    setError(null);
+    setSuccessMessage(null);
+    setLoading(true);
+
+    try {
+      await authService.requestPasswordReset(normalizedEmail);
+      setSuccessMessage('A new 4-digit OTP has been sent to your email.');
+    } catch (err) {
+      setError(err.message || 'Unable to resend the OTP.');
     } finally {
       setLoading(false);
     }
@@ -264,7 +333,9 @@ export default function Auth() {
                 </h2>
                 <p className={styles.auth__formSubtitle}>
                   {isForgotPassword
-                    ? 'Enter the email address you used to register. If an account exists, we’ll send reset instructions.'
+                    ? otpRequested
+                      ? 'Enter the 4-digit OTP from your email, then choose a new password.'
+                      : 'Enter the email address you used to register. We’ll send you a 4-digit OTP.'
                     : isLogin
                       ? 'Enter your email address and password to continue.'
                       : 'Complete the form below to create your account.'}
@@ -304,19 +375,123 @@ export default function Auth() {
                   </>
                 )}
 
-                <div className={styles.auth__inputGroup}>
-                  <label htmlFor='email' className={styles.auth__label}>
-                    Email Address
-                  </label>
-                  <input
-                    id='email'
-                    type='email'
-                    placeholder='Enter your email address'
-                    className={styles.auth__input}
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                  />
-                </div>
+                {!otpRequested && (
+                  <div className={styles.auth__inputGroup}>
+                    <label htmlFor='email' className={styles.auth__label}>
+                      Email Address
+                    </label>
+                    <input
+                      id='email'
+                      type='email'
+                      placeholder='Enter your email address'
+                      className={styles.auth__input}
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                {isForgotPassword && otpRequested && (
+                  <>
+                    <div className={styles.auth__inputGroup}>
+                      <label htmlFor='otp' className={styles.auth__label}>
+                        4-digit OTP
+                      </label>
+                      <input
+                        id='otp'
+                        type='text'
+                        inputMode='numeric'
+                        autoComplete='one-time-code'
+                        maxLength={4}
+                        placeholder='0000'
+                        className={styles.auth__otpInput}
+                        value={otp}
+                        onChange={e =>
+                          setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))
+                        }
+                      />
+                    </div>
+
+                    {otp.length === 4 && (
+                      <>
+                        <div className={styles.auth__inputGroup}>
+                          <label htmlFor='resetPassword' className={styles.auth__label}>
+                            New password
+                          </label>
+                          <div className={styles.auth__passwordWrap}>
+                            <input
+                              id='resetPassword'
+                              type={showResetPassword ? 'text' : 'password'}
+                              autoComplete='new-password'
+                              placeholder='Enter a new password'
+                              className={`${styles.auth__input} ${styles.auth__inputPassword}`}
+                              value={resetPassword}
+                              onChange={e => setResetPassword(e.target.value)}
+                            />
+                            <button
+                              type='button'
+                              className={styles.auth__passwordToggle}
+                              onClick={() => setShowResetPassword(v => !v)}
+                              aria-label={
+                                showResetPassword ? 'Hide new password' : 'Show new password'
+                              }
+                              aria-pressed={showResetPassword}
+                            >
+                              {showResetPassword ? (
+                                <EyeOff size={18} aria-hidden />
+                              ) : (
+                                <Eye size={18} aria-hidden />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className={styles.auth__inputGroup}>
+                          <label htmlFor='confirmResetPassword' className={styles.auth__label}>
+                            Confirm new password
+                          </label>
+                          <div className={styles.auth__passwordWrap}>
+                            <input
+                              id='confirmResetPassword'
+                              type={showConfirmResetPassword ? 'text' : 'password'}
+                              autoComplete='new-password'
+                              placeholder='Confirm your new password'
+                              className={`${styles.auth__input} ${styles.auth__inputPassword}`}
+                              value={confirmResetPassword}
+                              onChange={e => setConfirmResetPassword(e.target.value)}
+                            />
+                            <button
+                              type='button'
+                              className={styles.auth__passwordToggle}
+                              onClick={() => setShowConfirmResetPassword(v => !v)}
+                              aria-label={
+                                showConfirmResetPassword
+                                  ? 'Hide confirm new password'
+                                  : 'Show confirm new password'
+                              }
+                              aria-pressed={showConfirmResetPassword}
+                            >
+                              {showConfirmResetPassword ? (
+                                <EyeOff size={18} aria-hidden />
+                              ) : (
+                                <Eye size={18} aria-hidden />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    <button
+                      type='button'
+                      className={styles.auth__resendOtp}
+                      onClick={handleResendOtp}
+                      disabled={loading}
+                    >
+                      Resend OTP
+                    </button>
+                  </>
+                )}
 
                 {!isForgotPassword && (
                   <div className={styles.auth__inputGroup}>
@@ -334,6 +509,12 @@ export default function Auth() {
                             setSuccessMessage(null);
                             setPassword('');
                             setShowPassword(false);
+                            setOtpRequested(false);
+                            setOtp('');
+                            setResetPassword('');
+                            setConfirmResetPassword('');
+                            setShowResetPassword(false);
+                            setShowConfirmResetPassword(false);
                           }}
                         >
                           Forgot password?
@@ -383,7 +564,9 @@ export default function Auth() {
                     {loading
                       ? 'Processing...'
                       : isForgotPassword
-                        ? 'Send reset link'
+                        ? otpRequested
+                          ? 'Reset password'
+                          : 'Send OTP'
                         : isLogin
                           ? 'Sign In'
                           : 'Create Account'}
@@ -415,6 +598,10 @@ export default function Auth() {
                         type='button'
                         onClick={() => {
                           setIsForgotPassword(false);
+                          setOtpRequested(false);
+                          setOtp('');
+                          setResetPassword('');
+                          setConfirmResetPassword('');
                           setError(null);
                           setSuccessMessage(null);
                         }}
