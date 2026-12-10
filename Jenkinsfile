@@ -11,8 +11,8 @@
 //   5. Health check on the live API       (fails the build if the API doesn't come back)
 //
 // Hosting: frontend -> https://forum.fitsumhiruy.com, backend -> https://api.fitsumhiruy.com
-// ✏️ Fill in the values marked "CHANGE ME", then set DEPLOY_ENABLED = 'true'.
-//    Until then, builds only test and build; the deploy stages are skipped.
+// ✏️ Set DEPLOY_ENABLED = 'true' once the Jenkins credential "cpanel-ssh" and the server's
+//    .env + database exist. Until then, builds only test and build; deploy stages are skipped.
 
 // Run a command with sh on Linux/macOS agents and with bat (cmd.exe) on Windows agents.
 def runCmd(String command) {
@@ -33,14 +33,13 @@ pipeline {
     agent any
 
     environment {
-        // Switch deploys on ('true') once the Node.js app, the SSH key credential and the
-        // CHANGE ME values below are ready. Until then, builds only test and build.
+        // Switch deploys on ('true') once the Jenkins credential "cpanel-ssh" exists and the
+        // server has its .env and database. Until then, builds only test and build.
         DEPLOY_ENABLED = 'false'
         CPANEL_HOST = 'fitsumhiruy.com'         // SSH server (same machine as cPanel)
-        CPANEL_PORT = '22'                      // CHANGE ME if cPanel → SSH Access shows another port
-        // CHANGE ME (Windows Jenkins only): the server's SSH host key fingerprint,
-        // e.g. 'ssh-ed25519 255 AbCdEf...='. WinSCP shows it the first time you connect.
-        CPANEL_HOSTKEY = 'ssh-ed25519 255 CHANGE_ME'
+        CPANEL_PORT = '1219'                    // this host's SSH port (not the usual 22)
+        // The server's SSH host key fingerprint (WinSCP checks it, so a fake server is refused).
+        CPANEL_HOSTKEY = 'ssh-ed25519 255 5rmVmyzfooBNl37DBit6SGrKjFHu75r+W9j5cIkfhCg'
         APP_DIR     = 'evangadi-api'            // Node.js app root (Setup Node.js App), in /home/fitsumh1
         WEB_DIR     = 'forum.fitsumhiruy.com'   // document root of forum.fitsumhiruy.com
         // From the top of "Setup Node.js App" after you create the app (22 = Node version chosen)
