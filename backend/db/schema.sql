@@ -5,6 +5,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS `password_reset_tokens`;
 DROP TABLE IF EXISTS `telegram_link_codes`;
+DROP TABLE IF EXISTS `ai_draft_answers`;
 
 -- -----------------------------------------------------------------------------
 -- 1. Users Table
@@ -17,6 +18,7 @@ CREATE TABLE `users` (
     `last_name` VARCHAR(50) NOT NULL,
     `email` VARCHAR(320) NOT NULL UNIQUE,
     `telegram_chat_id` BIGINT NULL UNIQUE, -- Telegram chat for notifications (NULL = not connected)
+    `is_mentor` TINYINT(1) NOT NULL DEFAULT 0, -- 1 = gets "stuck question" Telegram alerts
     `password_hash` VARCHAR(255) NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -39,13 +41,15 @@ CREATE TABLE `questions` (
     `content` TEXT NOT NULL, -- Detailed content including code sections
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `stuck_alerted_at` DATETIME NULL, -- set when the stuck detector handled this question
     CHECK (CHAR_LENGTH(`title`) >= 5),
     CHECK (CHAR_LENGTH(`content`) >= 10),
-    
+
     FOREIGN KEY (`user_id`) REFERENCES `users`(`user_id`) ON DELETE CASCADE,
-    
+
     INDEX `idx_questions_user_id` (`user_id`),
     INDEX `idx_questions_created_at` (`created_at`),
+    INDEX `idx_questions_stuck` (`stuck_alerted_at`, `created_at`),
     
     -- Full-text search index for exact match search mode
     FULLTEXT KEY `ft_questions_search` (`title`, `content`)
@@ -163,6 +167,19 @@ CREATE TABLE `telegram_link_codes` (
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (`user_id`) REFERENCES `users`(`user_id`) ON DELETE CASCADE,
     INDEX `idx_telegram_link_codes_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- AI Draft Answers (stuck detector)
+-- An AI-written first answer for a question nobody answered in time.
+-- Kept apart from `answers` so it is never counted or shown as a real answer.
+-- -----------------------------------------------------------------------------
+CREATE TABLE `ai_draft_answers` (
+    `draft_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `question_id` INT NOT NULL UNIQUE,
+    `content` TEXT NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (`question_id`) REFERENCES `questions`(`question_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
