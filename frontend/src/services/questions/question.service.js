@@ -73,3 +73,18 @@ export async function getSimilarQuestions(questionHash) {
     return [];
   }
 }
+
+
+export async function findSimilarDrafts(text, { signal } = {}) {
+  try {
+    const response = await apiClient.get("/api/questions/search", {
+      params: { query: text, k: 3, threshold: 0.7 },
+      signal
+    });
+
+    return response.data.data || []
+  } catch {
+    // A failed duplicate check must never block posting: show no matches.
+    return [];
+  }
+}

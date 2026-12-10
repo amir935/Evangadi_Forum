@@ -16,7 +16,10 @@ export const createQuestionValidation = [
     .withMessage("Title is required")
     .bail()
     .isLength({ min: 5, max: 255 })
-    .withMessage("Title must be between 5 and 255 characters"),
+    .withMessage("Title must be between 5 and 255 characters")
+    .bail()
+    .custom(hasQuestionText)
+    .withMessage("Please include actual words"),
   body("content")
     .isString()
     .withMessage("Question content must be a string")
@@ -26,7 +29,10 @@ export const createQuestionValidation = [
     .withMessage("Question content is required")
     .bail()
     .isLength({ min: 10 })
-    .withMessage("Question content must be at least 10 characters"),
+    .withMessage("Question content must be at least 10 characters")
+    .bail()
+    .custom(hasQuestionText)
+    .withMessage("Please include actual words"),
   validationErrorHandler,
 ];
 

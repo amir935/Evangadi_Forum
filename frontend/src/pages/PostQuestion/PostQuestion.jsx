@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+
 import { CheckCircle2, Sparkles } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { useSimilarDrafts } from "../../lib/useSimilarDrafts.js";
 import {
   createQuestion,
   generateQuestionDraftCoach,
@@ -44,6 +46,12 @@ export default function PostQuestion() {
   const [coachFeedback, setCoachFeedback] = useState(null);
   const [postedQuestion, setPostedQuestion] = useState(null);
 
+
+  const { matches: similarDrafts, isChecking: isCheckingSimilar } =
+    useSimilarDrafts(formData.title, formData.content);
+  const [confirmedNotDuplicate, setConfirmedNotDuplicate] = useState(false);
+  const strongMatch = similarDrafts.find((q) => q.score >= 0.85);
+
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormData((current) => ({ ...current, [name]: value }));
@@ -54,6 +62,7 @@ export default function PostQuestion() {
     setSubmitError("");
     setCoachError("");
     setCoachFeedback(null);
+    setConfirmedNotDuplicate(false);
   };
 
   const handleSubmit = async (event) => {
@@ -69,6 +78,14 @@ export default function PostQuestion() {
 
     setFieldErrors(errors);
     if (errors.title || errors.content) {
+      return;
+    }
+
+    if (strongMatch && !confirmedNotDuplicate) {
+      setConfirmedNotDuplicate(true);
+      setSubmitError(
+        `This looks very close to "${strongMatch.title}". Check it first, or click "Post anyway".`,
+      );
       return;
     }
 
@@ -189,9 +206,8 @@ export default function PostQuestion() {
             </span>
             <input
               id="question-title"
-              className={`${styles.postQuestion__input} ${
-                fieldErrors.title ? styles["postQuestion__input--invalid"] : ""
-              }`}
+              className={`${styles.postQuestion__input} ${fieldErrors.title ? styles["postQuestion__input--invalid"] : ""
+                }`}
               name="title"
               type="text"
               value={formData.title}
@@ -236,11 +252,10 @@ export default function PostQuestion() {
             </span>
             <textarea
               id="question-content"
-              className={`${styles.postQuestion__textarea} ${
-                fieldErrors.content
-                  ? styles["postQuestion__textarea--invalid"]
-                  : ""
-              }`}
+              className={`${styles.postQuestion__textarea} ${fieldErrors.content
+                ? styles["postQuestion__textarea--invalid"]
+                : ""
+                }`}
               name="content"
               value={formData.content}
               onChange={handleChange}
@@ -269,6 +284,31 @@ export default function PostQuestion() {
               {formData.content.length} characters
             </span>
           </label>
+
+          {(isCheckingSimilar || similarDrafts.length > 0) && (
+            <section className={styles.postQuestion__similar} aria-live="polite">
+              <h2 className={styles.postQuestion__similarTitle}>
+                {isCheckingSimilar && similarDrafts.length === 0
+                  ? "Checking for similar questions…"
+                  : "Already asked? Check these first"}
+              </h2>
+              <ul className={styles.postQuestion__similarList}>
+                {similarDrafts.map((q) => (
+                  <li key={q.id}>
+                    {/* new tab, so the student doesn't lose their draft */}
+                    <Link to={`/questions/${q.questionHash}`} target="_blank" rel="noopener noreferrer">
+                      {q.title}
+                    </Link>
+                    <span className={styles.postQuestion__similarMeta}>
+                      {Math.round(q.score * 100)}% match · {q.answerCount}{" "}
+                      {q.answerCount === 1 ? "answer" : "answers"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
 
           {submitError && (
             <p className={styles.postQuestion__error} role="alert">
@@ -315,7 +355,11 @@ export default function PostQuestion() {
               type="submit"
               disabled={isSubmitting || isCoaching}
             >
-              {isSubmitting ? "Posting..." : "Post question"}
+              {isSubmitting
+                ? "Posting..."
+                : confirmedNotDuplicate
+                  ? "Post anyway"
+                  : "Post question"}
             </button>
           </div>
         </form>

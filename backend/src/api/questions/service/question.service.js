@@ -66,7 +66,7 @@ async function createQuestionService({ userId, title, body }) {
   );
 
 
-    notifyNewQuestion({
+  notifyNewQuestion({
     askerId: userId,
     askerName: `${rows[0].first_name} ${rows[0].last_name}`,
     title: cleanTitle,
@@ -211,6 +211,12 @@ async function getSingleQuestionService({ questionHash, currentUserId }) {
     [q.question_id],
   );
 
+
+  const draftRows = await safeExecute(
+    `SELECT content, created_at FROM ai_draft_answers WHERE question_id = ?`,
+    [q.question_id],
+  );
+
   const question = {
     id: q.question_id,
     questionHash: q.question_hash,
@@ -245,6 +251,9 @@ async function getSingleQuestionService({ questionHash, currentUserId }) {
   return {
     question,
     answers,
+    aiDraft: draftRows[0]
+      ? { content: draftRows[0].content, createdAt: draftRows[0].created_at }
+      : null,
     answersMeta: {
       limit: 100,
       total: answers.length,

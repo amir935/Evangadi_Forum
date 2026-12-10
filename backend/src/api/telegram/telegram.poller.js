@@ -21,8 +21,9 @@ async function getUpdates() {
     return data.result;
 }
 
-async function handleUpdate(update) {
-    const message = update.message;
+// Used by both polling (local) and the webhook (production)
+export async function handleUpdate(update) {
+    const message = update?.message;
     if (!message?.text) return;
 
 
@@ -30,6 +31,7 @@ async function handleUpdate(update) {
 
     const [command, code] = message.text.trim().split(/\s+/);
 
+    if (command !== "/start") return; // ignore normal chat messages
 
     if (!code) {
         await sendTelegramMessage(
@@ -79,6 +81,12 @@ async function pollLoop() {
 export function startTelegramPolling() {
     if (!process.env.TELEGRAM_BOT_TOKEN) {
         console.warn("[Telegram] TELEGRAM_BOT_TOKEN is not set, so the bot is off");
+        return;
+    }
+    // On shared hosting (cPanel) background loops get stopped, so production
+    // uses a webhook instead: Telegram calls POST /api/telegram/webhook.
+    if (process.env.TELEGRAM_MODE === "webhook") {
+        console.log("[Telegram] webhook mode: polling is off");
         return;
     }
     if (running) return;

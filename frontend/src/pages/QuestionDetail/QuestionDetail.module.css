@@ -773,3 +773,29 @@
   border-color: var(--orange);
   box-shadow: 0 0 0 1px var(--orange);
 }
+
+.aiDraftCard {
+  border: 1px dashed #7c6cf0;
+  background: #f5f3ff;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.aiDraftHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.aiDraftBadge {
+  font-size: 0.75rem;
+  background: #ede9fe;
+  color: #5b21b6;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.aiDraftNote {
+  font-size: 0.85rem;
+  color: #6b6b6b;
+  margin: 8px 0;
+}

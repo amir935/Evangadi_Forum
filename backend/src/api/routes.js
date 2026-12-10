@@ -5,6 +5,7 @@ import answerRoutes from "./answers/routes/answer.routes.js";
 import ragRoutes from "../rag/routes/rag.routes.js";
 import { authenticateUser } from "./../middleware/authentication.js";
 import telegramRoutes from "./telegram/routes/telegram.routes.js";
+import { telegramWebhookController } from "./telegram/controller/telegram.controller.js";
 export const mainRouter = express.Router();
 
 // Authentication routes
@@ -13,4 +14,7 @@ mainRouter.use("/questions", authenticateUser, questionRoutes);
 mainRouter.use("/answers", authenticateUser, answerRoutes);
 mainRouter.use("/rag", authenticateUser, ragRoutes);
 
-mainRouter.use("/telegram", authenticateUser, telegramRoutes);  
+// Telegram calls the webhook itself (no user login), so it is registered
+// BEFORE the protected /telegram routes. It checks a secret header instead.
+mainRouter.post("/telegram/webhook", telegramWebhookController);
+mainRouter.use("/telegram", authenticateUser, telegramRoutes);

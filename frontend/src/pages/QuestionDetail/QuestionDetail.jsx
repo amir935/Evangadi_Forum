@@ -12,6 +12,7 @@ import {
   Trash2,
   Save,
   X,
+  Bot,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import Avatar from "../../components/Avatar/Avatar.jsx";
@@ -38,6 +39,9 @@ export default function QuestionDetail() {
   const [similarQuestions, setSimilarQuestions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [pageError, setPageError] = useState("");
+
+
+  const [aiDraft, setAiDraft] = useState(null);
 
   // Answer submission state
   const [answerText, setAnswerText] = useState("");
@@ -68,6 +72,7 @@ export default function QuestionDetail() {
       setIsLoading(true);
       setPageError("");
       setFitResult(null);
+
       setSubmitError("");
 
       try {
@@ -76,6 +81,7 @@ export default function QuestionDetail() {
 
         setQuestion(data.question);
         setAnswers(data.answers || []);
+        setAiDraft(data.aiDraft || null);
 
         // Load similar questions for sidebar
         try {
@@ -491,6 +497,23 @@ export default function QuestionDetail() {
             )}
           </section>
 
+          {aiDraft && (
+            <article className={styles.aiDraftCard} aria-label="AI draft answer">
+              <header className={styles.aiDraftHeader}>
+                <Bot size={18} aria-hidden="true" />
+                <strong>AI draft answer</strong>
+                <span className={styles.aiDraftBadge}>Not reviewed by a mentor</span>
+              </header>
+              <p className={styles.aiDraftNote}>
+                Posted automatically because nobody had answered yet. It may be wrong,
+                so check it before relying on it. A mentor has been notified.
+              </p>
+              <div className={styles.aiDraftBody}>
+                <ReactMarkdown>{aiDraft.content}</ReactMarkdown>
+              </div>
+            </article>
+          )}
+
           {/* Contribute an Answer */}
           {isOwner ? (
             <div className={styles.ownNotice}>
@@ -577,15 +600,13 @@ export default function QuestionDetail() {
                 {/* AI Fit feedback panel */}
                 {fitResult && (
                   <div
-                    className={`${styles.fitPanel} ${
-                      styles[`fitPanel_${fitResult.level}`] || ""
-                    }`}
+                    className={`${styles.fitPanel} ${styles[`fitPanel_${fitResult.level}`] || ""
+                      }`}
                   >
                     <div className={styles.fitHeader}>
                       <span
-                        className={`${styles.fitBadge} ${
-                          styles[`fitBadge_${fitResult.level}`] || ""
-                        }`}
+                        className={`${styles.fitBadge} ${styles[`fitBadge_${fitResult.level}`] || ""
+                          }`}
                       >
                         {fitResult.level} fit
                       </span>

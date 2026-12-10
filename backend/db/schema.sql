@@ -4,6 +4,7 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS `password_reset_tokens`;
+DROP TABLE IF EXISTS `telegram_link_codes`;
 
 -- -----------------------------------------------------------------------------
 -- 1. Users Table
@@ -15,6 +16,7 @@ CREATE TABLE `users` (
     `first_name` VARCHAR(50) NOT NULL,
     `last_name` VARCHAR(50) NOT NULL,
     `email` VARCHAR(320) NOT NULL UNIQUE,
+    `telegram_chat_id` BIGINT NULL UNIQUE, -- Telegram chat for notifications (NULL = not connected)
     `password_hash` VARCHAR(255) NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -147,6 +149,20 @@ CREATE TABLE `password_reset_tokens` (
     FOREIGN KEY (`user_id`) REFERENCES `users`(`user_id`) ON DELETE CASCADE,
     INDEX `idx_password_reset_user_id` (`user_id`),
     INDEX `idx_password_reset_expiry` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- Telegram Link Codes
+-- One-time codes for the "Connect Telegram" link (t.me/<bot>?start=<code>).
+-- A code is valid for 15 minutes and deleted after use.
+-- -----------------------------------------------------------------------------
+CREATE TABLE `telegram_link_codes` (
+    `code` VARCHAR(32) PRIMARY KEY,
+    `user_id` INT NOT NULL,
+    `expires_at` DATETIME NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (`user_id`) REFERENCES `users`(`user_id`) ON DELETE CASCADE,
+    INDEX `idx_telegram_link_codes_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -1,0 +1,12 @@
+# Apache (cPanel) settings for the React app.
+# Vite copies this file into dist/ on every build.
+# Without it, refreshing a page like /dashboard returns 404,
+# because only index.html exists: React Router handles the pages.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>
