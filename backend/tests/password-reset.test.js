@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { validationResult } from 'express-validator';
 import {
   forgotPasswordValidation,
+  registerValidation,
   resetPasswordValidation,
 } from '../src/api/auth/validations/auth.validation.js';
 import {
@@ -32,25 +33,46 @@ describe('Password reset', () => {
     assert.ok(invalidErrors.length > 0);
   });
 
-  it('requires a 64-character token and a password of at least six characters', async () => {
+  it('requires a 4-digit OTP and a strong password for reset and registration', async () => {
     const validErrors = await getValidationErrors(resetPasswordValidation, {
-      token: 'a'.repeat(64),
-      password: 'secret',
+      email: 'learner@example.com',
+      otp: '1234',
+      password: 'StrongPass1!',
     });
     const invalidErrors = await getValidationErrors(resetPasswordValidation, {
-      token: 'invalid',
-      password: 'short',
+      email: 'learner@example.com',
+      otp: '1234',
+      password: 'password',
     });
+    const registrationErrors = await getValidationErrors(registerValidation, {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: 'learner@example.com',
+      password: 'StrongPass1!',
+    });
+    const weakRegistrationErrors = await getValidationErrors(
+      registerValidation,
+      {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        email: 'learner@example.com',
+        password: 'password',
+      },
+    );
 
     assert.deepEqual(validErrors, []);
-    assert.ok(invalidErrors.length >= 2);
+    assert.ok(invalidErrors.some(error => error.path === 'password'));
+    assert.deepEqual(registrationErrors, []);
+    assert.ok(
+      weakRegistrationErrors.some(error => error.path === 'password'),
+    );
   });
 
-  it('creates high-entropy tokens and stores only a deterministic SHA-256 digest', () => {
+  it('creates 4-digit OTP codes and stores only a deterministic SHA-256 digest', () => {
     const firstToken = createPasswordResetToken();
     const secondToken = createPasswordResetToken();
 
-    assert.match(firstToken, /^[a-f0-9]{64}$/);
+    assert.match(firstToken, /^\d{4}$/);
     assert.notEqual(firstToken, secondToken);
     assert.equal(hashPasswordResetToken(firstToken).length, 64);
     assert.equal(

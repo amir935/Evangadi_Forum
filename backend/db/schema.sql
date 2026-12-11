@@ -140,8 +140,8 @@ CREATE TABLE `document_chunk_vectors` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------
--- Password Reset Tokens
--- Stores only hashed, expiring, single-use password reset tokens.
+-- Password Reset OTPs
+-- Stores only hashed, expiring, single-use 4-digit password reset OTPs.
 -- -----------------------------------------------------------------------------
 CREATE TABLE `password_reset_tokens` (
     `reset_id` BIGINT AUTO_INCREMENT PRIMARY KEY,

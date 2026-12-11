@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { db, safeExecute } from '../../../../db/config.js';
 import {
@@ -10,10 +10,14 @@ import {
   sendPasswordResetEmail,
 } from './password-reset-email.service.js';
 
-const RESET_TOKEN_TTL_MINUTES = 30;
+const RESET_TOKEN_TTL_MINUTES = 15;
 
 export function createPasswordResetToken() {
-  return randomBytes(32).toString('hex');
+  return String(randomInt(1000, 10000));
+}
+
+export function createPasswordResetOtp() {
+  return createPasswordResetToken();
 }
 
 export function hashPasswordResetToken(token) {
@@ -56,7 +60,7 @@ export async function requestPasswordResetService(email) {
       );
     } catch (cleanupError) {
       console.error(
-        '[auth] Could not remove an unsent password reset token:',
+        '[auth] Could not remove an unsent password reset OTP:',
         cleanupError.code || 'database error',
       );
     }
@@ -71,26 +75,29 @@ export async function requestPasswordResetService(email) {
   }
 }
 
-export async function resetPasswordService({ token, password }) {
+export async function resetPasswordService({ email, otp, password }) {
   const passwordHash = await bcrypt.hash(password, 10);
-  const tokenHash = hashPasswordResetToken(token);
+  const normalizedEmail = email.trim().toLowerCase();
+  const otpHash = hashPasswordResetToken(otp);
   const connection = await db.getConnection();
 
   try {
     await connection.beginTransaction();
 
     const [tokens] = await connection.execute(
-      `SELECT user_id
-       FROM password_reset_tokens
+      `SELECT reset_tokens.user_id
+       FROM password_reset_tokens AS reset_tokens
+       JOIN users ON users.user_id = reset_tokens.user_id
        WHERE token_hash = ?
+         AND users.email = ?
          AND used_at IS NULL
          AND expires_at > UTC_TIMESTAMP()
        FOR UPDATE`,
-      [tokenHash],
+      [otpHash, normalizedEmail],
     );
 
     if (tokens.length === 0) {
-      throw new BadRequestError('Reset link is invalid or has expired.');
+      throw new BadRequestError('The OTP is invalid or has expired.');
     }
 
     const userId = tokens[0].user_id;
@@ -100,7 +107,7 @@ export async function resetPasswordService({ token, password }) {
     );
 
     if (updateResult.affectedRows !== 1) {
-      throw new BadRequestError('The account for this reset link no longer exists.');
+      throw new BadRequestError('The account for this OTP no longer exists.');
     }
 
     await connection.execute(

@@ -8,14 +8,12 @@ function getEmailConfig() {
     SMTP_USER,
     SMTP_PASSWORD,
     SMTP_FROM,
-    FRONTEND_URL,
   } = process.env;
   const port = Number(SMTP_PORT);
 
   if (
     !SMTP_HOST ||
     !SMTP_FROM ||
-    !FRONTEND_URL ||
     !Number.isInteger(port) ||
     port < 1
   ) {
@@ -48,7 +46,6 @@ function getEmailConfig() {
     secure: process.env.SMTP_SECURE === 'true',
     auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASSWORD } : undefined,
     from: SMTP_FROM,
-    frontendUrl: FRONTEND_URL,
   };
 }
 
@@ -83,22 +80,40 @@ export async function assertPasswordResetEmailConfigured() {
 export async function sendPasswordResetEmail(email, token) {
   const config = getEmailConfig();
   const transport = createTransport(config);
-  const resetUrl = new URL('/reset-password', config.frontendUrl);
-  resetUrl.searchParams.set('token', token);
+  const otp = token;
 
   await transport.sendMail({
     from: config.from,
     to: email,
-    subject: 'Reset your Evangadi Forum password',
+    subject: 'Your Evangadi Forum password reset code',
     text: [
       'We received a request to reset your Evangadi Forum password.',
-      `Use this link within 30 minutes: ${resetUrl.toString()}`,
+      `Your one-time password reset code is: ${otp}`,
+      'This code expires in 15 minutes.',
       'If you did not request a reset, you can ignore this email.',
     ].join('\n\n'),
-    html: `
-      <p>We received a request to reset your Evangadi Forum password.</p>
-      <p><a href="${resetUrl.toString()}">Reset your password</a></p>
-      <p>This link expires in 30 minutes. If you did not request a reset, you can ignore this email.</p>
-    `,
+    html: `<!doctype html>
+      <html>
+        <body style="margin:0;background:#f7f8fa;font-family:Arial,sans-serif;color:#1f2937;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;">
+            <tr><td align="center">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;border:1px solid #e5e7eb;overflow:hidden;">
+                <tr><td style="padding:24px;text-align:center;background:#fff7ed;border-bottom:1px solid #fed7aa;">
+                  <table role="img" aria-label="Evangadi logo" width="64" height="64" cellspacing="0" cellpadding="0" align="center" style="margin:0 auto 10px;border-radius:14px;background:#f97316;">
+                    <tr><td width="64" height="64" align="center" valign="middle" style="font-family:Arial,sans-serif;font-size:48px;font-weight:bold;line-height:64px;color:#ffffff;">E</td></tr>
+                  </table>
+                  <div style="font-size:22px;font-weight:700;color:#ea580c;">Evangadi Forum</div>
+                </td></tr>
+                <tr><td style="padding:32px;">
+                  <h1 style="margin:0 0 12px;font-size:24px;color:#111827;">Reset your password</h1>
+                  <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4b5563;">We received a request to reset your Evangadi Forum password. Enter this verification code in the app:</p>
+                  <div style="margin:0 auto 24px;padding:18px 12px;border:2px dashed #fdba74;border-radius:12px;background:#fff7ed;text-align:center;font-size:36px;font-weight:800;letter-spacing:12px;color:#c2410c;">${otp}</div>
+                  <p style="margin:0;font-size:14px;line-height:1.6;color:#6b7280;">This code expires in <strong>15 minutes</strong>. If you did not request a password reset, you can safely ignore this email.</p>
+                </td></tr>
+              </table>
+            </td></tr>
+          </table>
+        </body>
+      </html>`,
   });
 }

@@ -6,7 +6,7 @@ import {
 } from '../service/password-reset.service.js';
 
 const PASSWORD_RESET_REQUEST_MESSAGE =
-  'If an account exists for that email, reset instructions will be sent.';
+  'If an account exists for that email, a 4-digit OTP will be sent.';
 
 /**
  * Handles user registration requests.
@@ -77,7 +77,8 @@ export const requestPasswordResetController = async (req, res, next) => {
 export const resetPasswordController = async (req, res, next) => {
   try {
     await resetPasswordService({
-      token: req.body.token,
+      email: req.body.email,
+      otp: req.body.otp,
       password: req.body.password,
     });
     res.status(StatusCodes.OK).json({

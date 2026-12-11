@@ -1,6 +1,22 @@
 import { body } from 'express-validator';
 import { validationErrorHandler } from '../../../middleware/validation-handler.js';
 
+const passwordPolicy = () =>
+  body('password')
+    .isString()
+    .withMessage('Password is required')
+    .bail()
+    .notEmpty()
+    .withMessage('Password is required')
+    .bail()
+    .isLength({ min: 8 })
+    .withMessage('Password must be at least 8 characters long')
+    .bail()
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/)
+    .withMessage(
+      'Password must include uppercase and lowercase letters, a number, and a special character',
+    );
+
 export const registerValidation = [
   body('firstName')
     .notEmpty()
@@ -22,11 +38,7 @@ export const registerValidation = [
     .isEmail()
     .withMessage('A valid email address is required')
     .normalizeEmail(),
-  body('password')
-    .notEmpty()
-    .withMessage('Password is required')
-    .isLength({ min: 6 })
-    .withMessage('Password must be at least 6 characters long'),
+  passwordPolicy(),
 
   validationErrorHandler,
 ];
@@ -54,17 +66,18 @@ export const forgotPasswordValidation = [
 ];
 
 export const resetPasswordValidation = [
-  body('token')
+  body('email')
+    .notEmpty()
+    .withMessage('Email is required')
+    .isEmail()
+    .withMessage('A valid email address is required')
+    .normalizeEmail(),
+  body('otp')
     .isString()
-    .withMessage('Reset token is required')
+    .withMessage('OTP is required')
     .bail()
-    .matches(/^[a-f0-9]{64}$/)
-    .withMessage('Reset token is invalid'),
-  body('password')
-    .isString()
-    .withMessage('Password is required')
-    .bail()
-    .isLength({ min: 6 })
-    .withMessage('Password must be at least 6 characters long'),
+    .matches(/^\d{4}$/)
+    .withMessage('OTP must be a 4-digit code'),
+  passwordPolicy(),
   validationErrorHandler,
 ];
