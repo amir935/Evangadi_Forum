@@ -35,7 +35,7 @@ pipeline {
     environment {
         // Switch deploys on ('true') once the Jenkins credential "cpanel-ssh" exists and the
         // server has its .env and database. Until then, builds only test and build.
-        DEPLOY_ENABLED = 'false'
+        DEPLOY_ENABLED = 'true'
         CPANEL_HOST = 'fitsumhiruy.com'         // SSH server (same machine as cPanel)
         CPANEL_PORT = '1219'                    // this host's SSH port (not the usual 22)
         // The server's SSH host key fingerprint (WinSCP checks it, so a fake server is refused).
@@ -111,6 +111,8 @@ pipeline {
                                                    usernameVariable: 'SSH_USER')]) {
                     script {
                         if (isUnix()) {
+                            // Linux Jenkins: needs SHELL access on the host (rsync and npm run remotely).
+                            // fitsumhiruy.com has SFTP only, so use the Windows path below for it.
                             sh '''
                                 SSH="ssh -i $SSH_KEY -p $CPANEL_PORT -o StrictHostKeyChecking=accept-new"
 
@@ -133,28 +135,69 @@ pipeline {
                                   ". $NODE_VENV && cd ~/$APP_DIR && npm install --omit=dev && mkdir -p tmp && touch tmp/restart.txt"
                             '''
                         } else {
-                            // Same steps as above, with WinSCP: "synchronize remote -delete" works like
-                            // rsync --delete, and files matched by the "|" exclusions are never deleted.
+                            // Windows Jenkins + SFTP only. This host has NO shell access, so nothing can
+                            // run on the server: files are uploaded with WinSCP, and the app is restarted
+                            // by uploading tmp/restart.txt (Passenger restarts when that file changes).
+                            // npm install can't run remotely: when package-lock.json changed, the build
+                            // turns UNSTABLE and asks you to click "Run NPM Install" in cPanel.
                             powershell '''
                                 $ErrorActionPreference = "Stop"
-                                $ws = $env:WORKSPACE
-                                $script = @"
-option batch abort
-option confirm off
-open sftp://$($env:SSH_USER)@$($env:CPANEL_HOST):$($env:CPANEL_PORT)/ -privatekey="$($env:SSH_KEY)" -hostkey="$($env:CPANEL_HOSTKEY)"
+                                $ws  = $env:WORKSPACE
+                                $tmp = $env:WORKSPACE_TMP
+                                New-Item -ItemType Directory -Force $tmp | Out-Null
+                                Remove-Item "$ws\\npm-install-needed.txt" -ErrorAction SilentlyContinue
+
+                                # WinSCP can't read OpenSSH-format keys: convert to PuTTY format (deleted below)
+                                $ppk = Join-Path $tmp "deploy.ppk"
+                                & $env:WINSCP /keygen "$env:SSH_KEY" /output="$ppk" | Out-Null
+                                if ($LASTEXITCODE -ne 0) { throw "Could not convert the cpanel-ssh key for WinSCP." }
+                                $open = "open sftp://$($env:SSH_USER)@$($env:CPANEL_HOST):$($env:CPANEL_PORT)/ -privatekey=""$ppk"" -hostkey=""$($env:CPANEL_HOSTKEY)"""
+
+                                function Invoke-WinScp([string]$name, [string]$commands, [switch]$AllowFail) {
+                                    $file = Join-Path $tmp "$name.txt"
+                                    Set-Content -Path $file -Encoding ASCII -Value "option batch abort`r`noption confirm off`r`n$open`r`n$commands`r`nexit"
+                                    # Out-Host: show WinSCP's output in the build log without mixing it into the return value
+                                    & $env:WINSCP /ini=nul /log="$ws\\winscp-$name.log" /script="$file" | Out-Host
+                                    $code = $LASTEXITCODE
+                                    Remove-Item $file -Force
+                                    if ($code -ne 0 -and -not $AllowFail) { throw "WinSCP '$name' failed (exit $code). See winscp-$name.log in the workspace." }
+                                    return $code
+                                }
+
+                                try {
+                                    # Did the backend's dependencies change since the last deploy?
+                                    $hashFile = Join-Path $tmp "deps-hash.txt"
+                                    $local  = (Get-FileHash "$ws\\backend\\package-lock.json").Hash
+                                    $remote = ""
+                                    if ((Invoke-WinScp "get-hash" "get ""$($env:APP_DIR)/.deps-hash"" ""$hashFile""" -AllowFail) -eq 0) {
+                                        $remote = (Get-Content $hashFile -Raw).Trim()
+                                    }
+                                    Set-Content -Path $hashFile -Encoding ASCII -Value $local
+
+                                    # Upload. "synchronize -delete" works like rsync --delete; files matched by
+                                    # the "|" exclusions are never uploaded or deleted (server-only files).
+                                    $touch = Join-Path $tmp "restart.txt"
+                                    Set-Content -Path $touch -Encoding ASCII -Value (Get-Date -Format o)
+                                    Invoke-WinScp "deploy" @"
 synchronize remote -delete -filemask="|.well-known/;cgi-bin/" "$ws\\frontend\\dist" "$($env:WEB_DIR)"
-synchronize remote -delete -filemask="|node_modules/;.env;uploads/;tmp/;stderr.log;tests/;vectors.json" "$ws\\backend" "$($env:APP_DIR)"
-call . $($env:NODE_VENV) && cd ~/$($env:APP_DIR) && npm install --omit=dev && mkdir -p tmp && touch tmp/restart.txt
-exit
-"@
-                                $file = Join-Path $env:WORKSPACE_TMP "winscp-deploy.txt"
-                                New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
-                                Set-Content -Path $file -Value $script -Encoding ASCII
-                                & $env:WINSCP /ini=nul /log="$ws\\winscp.log" /script="$file"
-                                $code = $LASTEXITCODE
-                                Remove-Item $file -Force
-                                if ($code -ne 0) { throw "WinSCP deploy failed (exit code $code). See winscp.log in the workspace." }
+synchronize remote -delete -filemask="|node_modules/;.env;uploads/;tmp/;public/;stderr.log;tests/;vectors.json;.deps-hash" "$ws\\backend" "$($env:APP_DIR)"
+put -nopreservetime "$hashFile" "$($env:APP_DIR)/.deps-hash"
+"@ | Out-Null
+                                    # Restart the app (cPanel created tmp/ when the Node.js app was set up)
+                                    Invoke-WinScp "restart" "put -nopreservetime ""$touch"" ""$($env:APP_DIR)/tmp/restart.txt""" | Out-Null
+
+                                    if ($local -ne $remote) {
+                                        Set-Content -Path "$ws\\npm-install-needed.txt" -Value "package-lock.json changed"
+                                    }
+                                } finally {
+                                    Remove-Item $ppk -Force -ErrorAction SilentlyContinue
+                                }
                             '''
+                            if (fileExists('npm-install-needed.txt')) {
+                                env.NPM_INSTALL_NEEDED = 'true'
+                                unstable('Backend dependencies changed. In cPanel → Setup Node.js App → evangadi-api, ' +
+                                         'click "Run NPM Install", then "Restart". (No shell access, so Jenkins can\'t do it.)')
+                            }
                         }
                     }
                 }
@@ -162,7 +205,8 @@ exit
         }
 
         stage('Health check') {
-            when { expression { shouldDeploy() } }
+            // Skipped when npm install is still pending: the API can't start without its packages.
+            when { expression { shouldDeploy() && env.NPM_INSTALL_NEEDED != 'true' } }
             steps {
                 // Passenger starts the app on the first request, so give it up to ~1 minute.
                 script {
