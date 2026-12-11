@@ -1,13 +1,25 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { apiClient } from "../../services/core/api.client";
+import { useAsync } from "../../lib/useAsync.js";
 import { MessageSquare, Plus, Pencil, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import styles from "./MyQuestions.module.css";
 
+// Load only the current user's questions
+const fetchMyQuestions = async () => {
+  const response = await apiClient.get("/api/questions?mine=true");
+  return response.data.questions;
+};
+
 function MyQuestions() {
-  const [questions, setQuestions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  // useAsync runs the request and tracks loading/error/data for us
+  // (no setState inside our own useEffect).
+  const myQuestions = useAsync(fetchMyQuestions, "my-questions");
+  const loading = myQuestions.status === "loading";
+  const error =
+    myQuestions.status === "error" ? "Failed to fetch questions." : null;
+  const questions = myQuestions.data ?? [];
+  const setQuestions = myQuestions.setData;
 
   // Edit states
   const [editingHash, setEditingHash] = useState(null);
@@ -17,24 +29,6 @@ function MyQuestions() {
   const [actionError, setActionError] = useState("");
 
   const navigate = useNavigate();
-
-  // Fetch questions
-  const fetchMyQuestions = async () => {
-    try {
-      const response = await apiClient.get("/api/questions?mine=true");
-      setQuestions(response.data.questions);
-      setError(null);
-    } catch (err) {
-      console.error("Error fetching questions:", err);
-      setError("Failed to fetch questions.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchMyQuestions();
-  }, []);
 
   // Start editing
   const handleEditClick = (q) => {
@@ -62,7 +56,14 @@ function MyQuestions() {
         content: editContent,
       });
 
-      await fetchMyQuestions();
+      // Show the saved text right away (no reload/flash of the whole list)
+      setQuestions((previousQuestions) =>
+        previousQuestions.map((q) =>
+          q.questionHash === editingHash
+            ? { ...q, title: editTitle, body: editContent, content: editContent }
+            : q,
+        ),
+      );
 
       setEditingHash(null);
       setEditTitle("");

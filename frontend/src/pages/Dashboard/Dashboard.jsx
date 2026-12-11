@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SquarePen, Library, BookOpen, Search, Sparkles, X, MessageSquare } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext.jsx';
+import { useAuth } from '../../contexts/useAuth.js';
 import { fetchQuestions, semanticSearch } from '../../services/forum/forum.service.js';
 import { getErrorMessage } from '../../lib/errors.js';
 import { useAsync } from '../../lib/useAsync.js';

@@ -39,10 +39,14 @@ export default function Navbar({ title, subtitle, user, onLogout }) {
   // Fill the input from the URL (?search=) when on the dashboard
   const [searchTerm, setSearchTerm] = useState(() => readSearch(currentQuery));
 
-  // Keep the input in sync if the URL changes (e.g. the Dashboard "Clear" button)
-  useEffect(() => {
+  // Keep the input in sync if the URL changes (e.g. the Dashboard "Clear" button).
+  // Done while rendering (React's "adjust state when a value changes" pattern)
+  // instead of in an effect, so there is no extra render with stale text.
+  const [syncedQuery, setSyncedQuery] = useState(currentQuery);
+  if (syncedQuery !== currentQuery) {
+    setSyncedQuery(currentQuery);
     setSearchTerm(readSearch(currentQuery));
-  }, [currentQuery]);
+  }
 
   // Debounced search: 500 ms after typing stops, update ?search= on the dashboard
   useEffect(() => {

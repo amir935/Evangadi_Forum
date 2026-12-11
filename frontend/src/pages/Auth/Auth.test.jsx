@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { authService } from '../../services/auth/auth.service.js';
 import Auth from './Auth.jsx';
 
-vi.mock('../../contexts/AuthContext', () => ({
+vi.mock('../../contexts/useAuth.js', () => ({
   useAuth: () => ({
     register: vi.fn(),
     login: vi.fn(),

@@ -5,8 +5,8 @@ import QuestionDetail from "./QuestionDetail.jsx";
 import * as questionService from "../../services/questions/question.service.js";
 import * as answerService from "../../services/answers/answer.service.js";
 
-// Mock AuthContext
-vi.mock("../../contexts/AuthContext.jsx", () => ({
+// Mock the useAuth hook
+vi.mock("../../contexts/useAuth.js", () => ({
   useAuth: () => ({
     user: { id: 99, firstName: "Test", lastName: "Learner" },
   }),

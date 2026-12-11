@@ -1,32 +1,25 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/auth/auth.service.js';
+import { AuthContext } from './auth-context.js';
 
-/**
- * Authentication Context providing user state and auth methods.
- */
-const AuthContext = createContext(undefined);
+// localStorage is available right away, so the saved session is read while
+// creating the state (no effect, no extra render, no "loading" flash).
+const readStoredUser = () => {
+  const token = authService.getStoredToken();
+  const storedUser = authService.getStoredUser();
+  return token && storedUser ? storedUser : null;
+};
 
 /**
  * AuthProvider component that wraps the app to provide authentication context.
+ * Use the `useAuth()` hook from ./useAuth.js to read it.
  */
 export function AuthProvider({ children }) {
   // Authentication state
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(readStoredUser);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-
-  // Initialize user state from localStorage on mount
-  useEffect(() => {
-    const token = authService.getStoredToken();
-    const storedUser = authService.getStoredUser();
-
-    if (token && storedUser) {
-      setUser(storedUser);
-    }
-
-    setLoading(false);
-  }, []);
 
   /**
    * Registers a new user. Does not automatically log them in.
@@ -81,18 +74,4 @@ export function AuthProvider({ children }) {
 
   // puts those children inside the context provider
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-/**
- * Custom hook to access the authentication context.
- * @throws {Error} If used outside of AuthProvider
- */
-export function useAuth() {
-  const context = useContext(AuthContext);
-
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-
-  return context;
 }

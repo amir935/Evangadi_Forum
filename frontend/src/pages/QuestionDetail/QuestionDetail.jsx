@@ -14,7 +14,7 @@ import {
   X,
   Bot,
 } from "lucide-react";
-import { useAuth } from "../../contexts/AuthContext.jsx";
+import { useAuth } from "../../contexts/useAuth.js";
 import Avatar from "../../components/Avatar/Avatar.jsx";
 import {
   getSingleQuestion,
