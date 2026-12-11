@@ -23,7 +23,13 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Names starting with a capital or "_" are allowed to look unused:
+      // JSX components (e.g. `icon: Icon` → <Icon />) and intentionally
+      // ignored values (e.g. `node: _n`, removed so it isn't passed to the DOM).
+      'no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^[A-Z_]' },
+      ],
     },
   },
 ])
