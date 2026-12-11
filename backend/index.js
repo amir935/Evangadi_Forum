@@ -4,7 +4,11 @@ import { mainRouter } from './src/api/routes.js';
 import { errorHandler } from './src/middleware/error-handler.js';
 import { startTelegramPolling } from './src/api/telegram/telegram.poller.js';
 import { startStuckDetector } from './src/api/questions/service/stuckDetector.service.js';
+import { captureTaggedLogs } from './src/utils/activity-log.js';
 import cors from 'cors';
+
+// Keep recent "[AI] ...", "[Telegram] ..." errors for the admin System health page
+captureTaggedLogs();
 
 
 const app = express();

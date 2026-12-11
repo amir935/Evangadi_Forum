@@ -90,7 +90,7 @@ export const registerService = async ({
 export const loginService = async ({ email, password }) => {
   const normalizedEmail = normalizeEmail(email);
   const sql =
-    'SELECT user_id, first_name, last_name, email, password_hash FROM users WHERE email = ? LIMIT 1';
+    'SELECT user_id, first_name, last_name, email, password_hash, is_admin FROM users WHERE email = ? LIMIT 1';
   const rows = await safeExecute(sql, [normalizedEmail]);
 
   if (rows.length === 0) {
@@ -118,6 +118,9 @@ export const loginService = async ({ email, password }) => {
       firstName: user.first_name,
       lastName: user.last_name,
       email: user.email,
+      // Only used to show the "Admin console" link. The real check happens on
+      // the server for every /api/admin request (requireAdmin middleware).
+      isAdmin: Boolean(user.is_admin),
     },
     token,
   };

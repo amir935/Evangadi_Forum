@@ -2,6 +2,7 @@ import "dotenv/config";
 import { GoogleGenAI } from "@google/genai";
 import Anthropic from "@anthropic-ai/sdk";
 import { ServiceUnavailableError } from "../../utils/errors/index.js";
+import { recordProvider } from "../../utils/activity-log.js";
 
 /**
  * One place for text generation, with automatic fallback between providers.
@@ -139,8 +140,11 @@ export async function generateText(prompt, { geminiModel } = {}) {
 
   for (const [, name, call] of providers) {
     try {
-      return await call();
+      const text = await call();
+      recordProvider(name, true); // for the admin "System health" page
+      return text;
     } catch (err) {
+      recordProvider(name, false, err);
       console.error(`[AI] ${name} failed, trying next provider:`, err.message);
     }
   }

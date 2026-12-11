@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LogOut, MessageSquare, FileText, Send } from 'lucide-react';
+import { LayoutDashboard, LogOut, MessageSquare, FileText, Send, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/useAuth.js';
 import styles from './Sidebar.module.css';
 import { getTelegramLink } from '../../services/telegram/telegram.service.js';
@@ -13,6 +13,9 @@ const NAV_ITEMS = [
   { icon: MessageSquare, label: 'Your Topics', path: '/my-questions' },
   { icon: FileText, label: 'Knowledge Base', path: '/rag-documents' },
 ];
+
+// Only shown to admins (the server still checks every /api/admin request)
+const ADMIN_ITEM = { icon: ShieldCheck, label: 'Admin console', path: '/admin' };
 
 export default function Sidebar() {
   const navigate = useNavigate();
@@ -60,7 +63,7 @@ export default function Sidebar() {
 
       <nav className={styles.sidebar__nav} aria-label='Main navigation'>
         <p className={styles.sidebar__navLabel}>Navigate</p>
-        {NAV_ITEMS.map(item => (
+        {(user?.isAdmin ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS).map(item => (
           <div key={item.path} className={styles['sidebar__nav-item-wrapper']}>
             <NavLink
               to={item.path}

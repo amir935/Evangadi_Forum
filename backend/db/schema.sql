@@ -6,6 +6,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS `password_reset_tokens`;
 DROP TABLE IF EXISTS `telegram_link_codes`;
 DROP TABLE IF EXISTS `ai_draft_answers`;
+DROP TABLE IF EXISTS `app_settings`;
 
 -- -----------------------------------------------------------------------------
 -- 1. Users Table
@@ -19,6 +20,7 @@ CREATE TABLE `users` (
     `email` VARCHAR(320) NOT NULL UNIQUE,
     `telegram_chat_id` BIGINT NULL UNIQUE, -- Telegram chat for notifications (NULL = not connected)
     `is_mentor` TINYINT(1) NOT NULL DEFAULT 0, -- 1 = gets "stuck question" Telegram alerts
+    `is_admin` TINYINT(1) NOT NULL DEFAULT 0, -- 1 = can open the admin console (/admin)
     `password_hash` VARCHAR(255) NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -42,6 +44,7 @@ CREATE TABLE `questions` (
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `stuck_alerted_at` DATETIME NULL, -- set when the stuck detector handled this question
+    `stuck_dismissed_at` DATETIME NULL, -- an admin hid it from the "Stuck questions" list
     CHECK (CHAR_LENGTH(`title`) >= 5),
     CHECK (CHAR_LENGTH(`content`) >= 10),
 
@@ -180,6 +183,17 @@ CREATE TABLE `ai_draft_answers` (
     `content` TEXT NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (`question_id`) REFERENCES `questions`(`question_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- App settings
+-- Small key/value settings an admin can change without a redeploy
+-- (e.g. stuck_detector_enabled = 'true' / 'false').
+-- -----------------------------------------------------------------------------
+CREATE TABLE `app_settings` (
+    `setting_key` VARCHAR(64) PRIMARY KEY,
+    `setting_value` VARCHAR(255) NOT NULL,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

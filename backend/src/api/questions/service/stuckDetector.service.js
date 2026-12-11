@@ -7,17 +7,41 @@ import { sendTelegramMessage } from "../../telegram/service/telegram.service.js"
 const int = (value, fallback) => Math.max(1, Math.floor(Number(value) || fallback));
 
 
-const STUCK_AFTER_MINUTES = int(process.env.STUCK_AFTER_MINUTES, 3);
+export const STUCK_AFTER_MINUTES = int(process.env.STUCK_AFTER_MINUTES, 3);
 const CHECK_EVERY_MINUTES = int(process.env.STUCK_CHECK_EVERY_MINUTES, 3);
 
-const MAX_AGE_HOURS = int(process.env.STUCK_MAX_AGE_HOURS, 72);
+export const MAX_AGE_HOURS = int(process.env.STUCK_MAX_AGE_HOURS, 72);
 const BATCH_SIZE = 5;
+
+const SETTING_KEY = "stuck_detector_enabled";
+
+/**
+ * On/off switch an admin can flip in the admin console (saved in app_settings).
+ * With no saved value it follows STUCK_DETECTOR_ENABLED (on unless "false").
+ */
+export async function isStuckDetectorEnabled() {
+    const rows = await safeExecute(
+        "SELECT setting_value FROM app_settings WHERE setting_key = ?",
+        [SETTING_KEY],
+    );
+    if (rows.length) return rows[0].setting_value === "true";
+    return process.env.STUCK_DETECTOR_ENABLED !== "false";
+}
+
+export async function setStuckDetectorEnabled(enabled) {
+    await safeExecute(
+        `INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?)
+     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
+        [SETTING_KEY, enabled ? "true" : "false"],
+    );
+}
 
 function findStuckQuestions() {
     return safeExecute(
         `SELECT q.question_id, q.question_hash, q.title, q.content
        FROM questions q
       WHERE q.stuck_alerted_at IS NULL
+        AND q.stuck_dismissed_at IS NULL
         AND q.created_at <= NOW() - INTERVAL ${STUCK_AFTER_MINUTES} MINUTE
         AND q.created_at >= NOW() - INTERVAL ${MAX_AGE_HOURS} HOUR
         AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)
@@ -95,6 +119,7 @@ export async function runStuckCheck() {
     if (running) return; // previous run still busy with slow AI calls
     running = true;
     try {
+        if (!(await isStuckDetectorEnabled())) return; // switched off in the admin console
         const questions = await findStuckQuestions();
         for (const q of questions) {
             if (!(await claimQuestion(q.question_id))) continue;
