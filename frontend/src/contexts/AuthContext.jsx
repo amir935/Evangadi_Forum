@@ -45,7 +45,7 @@ export function AuthProvider({ children }) {
     try {
       const { user } = await authService.login(credentials);
       setUser(user);
-      return { success: true };
+      return { success: true, user }; // the Auth page uses user.isAdmin to pick the start page
     } finally {
       // errors still reach the caller; this only turns loading off
       setLoading(false);

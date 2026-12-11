@@ -22,7 +22,9 @@ import styles from './Landing.module.css';
 
 export default function Landing() {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  // Admins start in the admin console, everyone else on the forum home
+  const home = user?.isAdmin ? '/admin' : '/dashboard';
 
   const scrollToHowItWorks = () => {
     document
@@ -87,7 +89,7 @@ export default function Landing() {
               <button
                 type='button'
                 className={styles.landing__btnPrimary}
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate(home)}
               >
                 Open forum
                 <ArrowRight size={16} aria-hidden />
@@ -162,7 +164,7 @@ export default function Landing() {
                   type='button'
                   className={styles.landing__btnPrimary}
                   onClick={() =>
-                    navigate(isAuthenticated ? '/dashboard' : '/auth')
+                    navigate(isAuthenticated ? home : '/auth')
                   }
                 >
                   {isAuthenticated ? 'Go to home' : 'Get started'}
@@ -462,7 +464,7 @@ export default function Landing() {
               <button
                 type='button'
                 className={styles.landing__btnPrimary}
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate(home)}
               >
                 Open forum home
                 <ArrowRight size={16} aria-hidden />

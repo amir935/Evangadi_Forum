@@ -159,7 +159,7 @@ export default function Auth() {
     try {
       if (isLogin) {
         // Login flow
-        await login({ email: normalizedEmail, password });
+        const result = await login({ email: normalizedEmail, password });
         setSuccessMessage('Sign-in successful. Redirecting...');
         // Clear form fields
         setEmail('');
@@ -168,10 +168,10 @@ export default function Auth() {
         // Delay redirect to show successful message
         await new Promise(resolve => setTimeout(resolve, 1000));
 
-        // Check location state for original URL after login
-        // Redirect to original URL if present, otherwise dashboard
-        const from = location.state?.from?.pathname || '/dashboard';
-        navigate(from, { replace: true });
+        // Go back to the page the user tried to open (if any). Otherwise admins
+        // start in the admin console and everyone else on the forum home.
+        const home = result?.user?.isAdmin ? '/admin' : '/dashboard';
+        const from = location.state?.from?.pathname || home;
         navigate(from, { replace: true });
       } else {
         // Registration flow
