@@ -170,8 +170,11 @@ export default function Auth() {
 
         // Go back to the page the user tried to open (if any). Otherwise admins
         // start in the admin console and everyone else on the forum home.
+        // (/dashboard is the default start page, so it doesn't count as a
+        // "specific page" — admins still go to the admin console then.)
         const home = result?.user?.isAdmin ? '/admin' : '/dashboard';
-        const from = location.state?.from?.pathname || home;
+        const wanted = location.state?.from?.pathname;
+        const from = wanted && wanted !== '/dashboard' ? wanted : home;
         navigate(from, { replace: true });
       } else {
         // Registration flow
