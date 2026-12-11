@@ -51,8 +51,9 @@ pipeline {
         CI = 'true'                             // tools run in non-interactive mode
     }
 
-    // GitHub can't reach a laptop, so Jenkins checks GitHub every 5 minutes
-    triggers { pollSCM('H/5 * * * *') }
+    // GitHub can't reach a laptop, so Jenkins checks GitHub every minute
+    // (a light "latest commit?" request), so a merge starts a build within ~1 minute
+    triggers { pollSCM('* * * * *') }
 
     options {
         disableConcurrentBuilds()
