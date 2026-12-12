@@ -11,6 +11,9 @@ const withAuth = instance => {
   instance.interceptors.request.use(config => {
     const token = localStorage.getItem('token');
     if (token) config.headers.Authorization = `Bearer ${token}`;
+    // Never reuse a saved copy of an API answer: it may belong to another user
+    // (the host told browsers to keep everything for 30 days).
+    config.headers['Cache-Control'] = 'no-cache';
     return config;
   });
 

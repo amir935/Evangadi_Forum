@@ -10,3 +10,17 @@
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /index.html [L]
 </IfModule>
+
+# Caching. The host adds "max-age=2592000" (30 days) to every file, which kept
+# browsers on an OLD version of the app after each deploy.
+# - index.html: always ask the server first, so a new deploy shows up right away
+# - assets/*.js|css: their names change on every build, so caching them for a year is safe
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+    Header unset Expires
+  </FilesMatch>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

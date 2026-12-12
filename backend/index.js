@@ -19,12 +19,22 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// API answers depend on WHO is logged in, so browsers and the hosting server
+// must never store them. (The cPanel host adds "Cache-Control: public,
+// max-age=2592000" to everything; without this, one user's cached feed was
+// shown to the next user, with the wrong "Yours" badges and missing new posts.)
+const noStore = (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Expires', '0');
+  next();
+};
+
 // Health check
-app.get('/health', (req, res) => {
+app.get('/health', noStore, (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
 });
 
-app.use('/api', mainRouter);
+app.use('/api', noStore, mainRouter);
 
 app.use(errorHandler);
 
