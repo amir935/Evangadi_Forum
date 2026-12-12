@@ -9,7 +9,6 @@ import {
 import { embedText } from "./embedding.service.js";
 import { generateText } from "./llm.service.js";
 import { extractText } from "./extractText.service.js";
-import { SkillReadBlockedUndecryptableError } from "@anthropic-ai/sdk/resources/index.mjs";
 
 export const UPLOAD_ROOT = path.resolve("uploads/rag");
 const CHUNK_SIZE = 1000;
@@ -55,7 +54,7 @@ export async function createDocumentFromUploadService({ userId, file }) {
   const documentId = inserted.insertId;
 
   try {
-    const text = await extractText(file.buffer, file.mimetype, file.originalname);
+    const text = await extractText(file.buffer);
     if (!text.trim()) {
       throw new Error("No readable text found in this PDF (is it a scanned image?).");
     }
@@ -122,9 +121,6 @@ async function rankChunks(documentId, queryText, k) {
       WHERE c.document_id = ? AND v.status = 'ready'`,
     [documentId]
   );
-
-  console.log(rows);
-
 
   return rows
     .map((r) => ({

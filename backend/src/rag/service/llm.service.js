@@ -120,8 +120,6 @@ async function callCodex(prompt) {
 
   const data = await res.json();
   const text = data?.choices?.[0]?.message?.content;
-  console.log(data);
-
 
   if (!text) throw new Error("Codex returned an empty answer");
   return text;

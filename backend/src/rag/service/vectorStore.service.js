@@ -2,7 +2,6 @@ import { db } from "../../../db/config.js";
 import { embedText } from "./embedding.service.js";
 
 const round = (v) => v.map((x) => Number(x.toFixed(5)));
-const toArray = (e) => (typeof e === "string" ? JSON.parse(e) : e);
 
 export async function saveQuestionVector(questionId, text) {
     const vector = round(await embedText(text));
@@ -36,44 +35,4 @@ export async function indexQuestion(questionId) {
     ].join("\n");
 
     await saveQuestionVector(questionId, text);
-}
-
-export async function saveChunk(documentId, chunkIndex, content) {
-    const vector = round(await embedText(content));
-    const [result] = await db.query(
-        "INSERT INTO document_chunks (document_id, chunk_index, content) VALUES (?, ?, ?)",
-        [documentId, chunkIndex, content]
-    );
-    await db.query(
-        "INSERT INTO document_chunk_vectors (chunk_id, source_text, embedding) VALUES (?, ?, ?)",
-        [result.insertId, content, JSON.stringify(vector)]
-    );
-}
-
-function cosine(a, b) {
-    let dot = 0, na = 0, nb = 0;
-    for (let i = 0; i < a.length; i++) {
-        dot += a[i] * b[i];
-        na += a[i] * a[i];
-        nb += b[i] * b[i];
-    }
-    return dot / (Math.sqrt(na) * Math.sqrt(nb));
-}
-
-export async function search(question, k = 3) {
-    const q = await embedText(question);
-
-    const [rows] = await db.query(
-        "SELECT question_id, source_text, embedding FROM question_vectors WHERE status = 'ready'"
-    );
-    console.log(rows);
-
-    return rows
-        .map((r) => ({
-            id: `question-${r.question_id}`,
-            text: r.source_text,
-            score: cosine(q, toArray(r.embedding)),
-        }))
-        .sort((a, b) => b.score - a.score)
-        .slice(0, k);
 }
