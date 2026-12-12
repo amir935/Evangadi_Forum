@@ -207,10 +207,6 @@ export async function listDocumentsForUserService(userId) {
   );
 }
 
-export async function getDocumentMetaService(documentId, userId) {
-  return assertOwnedDocument(documentId, userId);
-}
-
 export async function deleteDocumentService(documentId, userId) {
   const document = await assertOwnedDocument(documentId, userId);
 

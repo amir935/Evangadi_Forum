@@ -8,7 +8,6 @@ import {
   searchInDocumentService,
   queryDocumentService,
   listDocumentsForUserService,
-  getDocumentMetaService,
   deleteDocumentService,
 } from "../service/rag.service.js";
 
@@ -73,22 +72,6 @@ export const listDocumentsController = async (req, res, next) => {
       success: true,
       message: "Documents fetched successfully.",
       data: documents,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const getDocumentMetaController = async (req, res, next) => {
-  try {
-    const document = await getDocumentMetaService(
-      Number(req.params.documentId),
-      req.user.id
-    );
-    res.status(StatusCodes.OK).json({
-      success: true,
-      message: "Document fetched successfully.",
-      data: document,
     });
   } catch (error) {
     next(error);
