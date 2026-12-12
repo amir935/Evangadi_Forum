@@ -18,20 +18,14 @@ import {
 
 const PAGE_SIZE = 10;
 
-// page "3" → 3; anything invalid → 1. Used to build LIMIT/OFFSET safely.
 const toPage = (value) => Math.max(1, Math.floor(Number(value) || 1));
 
-// Telegram is a bonus: a failed message must never break the admin action.
 const notifyQuietly = (chatId, text) => {
   if (!chatId) return;
   sendTelegramMessage(chatId, text).catch((err) =>
     console.warn("[Admin] Telegram notice failed:", err.message),
   );
 };
-
-/* ------------------------------------------------------------------ */
-/* Overview                                                           */
-/* ------------------------------------------------------------------ */
 
 export async function getOverviewService() {
   const [totals] = await safeExecute(
@@ -52,7 +46,6 @@ export async function getOverviewService() {
 
   const needsAttention = await listStuckRows(5);
 
-  // Questions per day for the last 7 days (days with 0 questions are filled in below)
   const perDay = await safeExecute(
     `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS day, COUNT(*) AS count
        FROM questions
@@ -339,10 +332,6 @@ export async function setStuckDetectorService({ enabled }) {
   return { detectorEnabled: enabled };
 }
 
-/* ------------------------------------------------------------------ */
-/* Knowledge base (RAG documents of every user)                       */
-/* ------------------------------------------------------------------ */
-
 export async function listDocumentsService() {
   const rows = await safeExecute(
     `SELECT d.document_id, d.title, d.status, d.error_message, d.byte_size, d.created_at,
@@ -376,10 +365,6 @@ export async function deleteDocumentAsAdminService({ documentId }) {
   return deleteDocumentService(documentId, rows[0].user_id);
 }
 
-/* ------------------------------------------------------------------ */
-/* System health                                                      */
-/* ------------------------------------------------------------------ */
-
 // online = working, busy = recent failures, down = broken, not_set = not configured
 function providerStatus(name, configured, detail) {
   if (!configured) return { name, status: "not_set", detail: "Not configured" };
@@ -400,7 +385,6 @@ async function telegramStatus() {
   if (!token) return { name: "Telegram bot", status: "not_set", detail: "TELEGRAM_BOT_TOKEN is not set" };
   const mode = process.env.TELEGRAM_MODE === "webhook" ? "Webhook mode" : "Polling mode";
   if (process.env.TELEGRAM_MODE !== "webhook") {
-    // Polling: look for "[Telegram] polling failed" in the last 2 minutes
     const since = Date.now() - 2 * 60_000;
     const recentFailure = getRecentEvents().find(
       (e) => e.text.startsWith("[Telegram] polling failed") && Date.parse(e.at) >= since,

@@ -9,7 +9,6 @@ import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
 import { embedText } from "../../../rag/service/embedding.service.js";
 import { notifyNewQuestion } from "../../telegram/service/telegram.service.js";
 
-
 // Minimum cosine similarity for /similar (0–1). Override with RECOMMEND_THRESHOLD in .env.
 export const RECOMMEND_THRESHOLD =
   Number(process.env.RECOMMEND_THRESHOLD) || 0.75;
@@ -56,7 +55,6 @@ async function createQuestionService({ userId, title, body }) {
     [questionHash],
   );
 
-
   indexQuestion(rows[0].question_id).catch((err) =>
     console.error(
       "[T-11] Could not index question",
@@ -64,7 +62,6 @@ async function createQuestionService({ userId, title, body }) {
       err.message,
     ),
   );
-
 
   notifyNewQuestion({
     askerId: userId,
@@ -95,12 +92,10 @@ async function updateQuestionService({ questionHash, userId, title, body }) {
 
   const question = questionRows[0];
 
-  // 2. Check ownership
   if (Number(question.user_id) !== Number(userId)) {
     throw new ForbiddenError("You are not allowed to edit this question");
   }
 
-  // 3. Update the question
   await safeExecute(
     `UPDATE questions
      SET title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
@@ -140,12 +135,10 @@ async function deleteQuestionService({ questionHash, userId }) {
 
   const question = questionRows[0];
 
-  // 2. Check whether the logged-in user owns this question
   if (Number(question.user_id) !== Number(userId)) {
     throw new ForbiddenError("You are not allowed to delete this question");
   }
 
-  // 3. Delete the question
   await safeExecute(`DELETE FROM questions WHERE question_id = ?`, [
     question.question_id,
   ]);
@@ -186,9 +179,6 @@ async function listQuestionsService({ userId, search, mine, limit }) {
   return rows.map((row) => toQuestion(row, userId));
 }
 
-/**
- * Get Single Question with associated answers
- */
 async function getSingleQuestionService({ questionHash, currentUserId }) {
   const questionRows = await safeExecute(
     `${QUESTION_SELECT} WHERE q.question_hash = ?`,
@@ -210,7 +200,6 @@ async function getSingleQuestionService({ questionHash, currentUserId }) {
          ORDER BY a.created_at ASC`,
     [q.question_id],
   );
-
 
   const draftRows = await safeExecute(
     `SELECT content, created_at FROM ai_draft_answers WHERE question_id = ?`,
