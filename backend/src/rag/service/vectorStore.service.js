@@ -77,30 +77,3 @@ export async function search(question, k = 3) {
         .sort((a, b) => b.score - a.score)
         .slice(0, k);
 }
-
-export async function searchDocument(documentId, userId, question, k = 4) {
-    const q = await embedText(question);
-
-    const [rows] = await db.query(
-        `SELECT c.chunk_index, c.page_start, c.page_end, v.source_text, v.embedding
-     FROM document_chunk_vectors v
-     JOIN document_chunks c ON c.chunk_id = v.chunk_id
-     JOIN documents d ON d.document_id = c.document_id
-     WHERE d.document_id = ? AND d.user_id = ?
-       AND d.status = 'ready' AND v.status = 'ready'`,
-        [documentId, userId]
-    );
-
-    console.log(rows);
-
-    return rows
-        .map((r) => ({
-            chunkIndex: r.chunk_index,
-            pageStart: r.page_start,
-            pageEnd: r.page_end,
-            text: r.source_text,
-            score: cosine(q, toArray(r.embedding)),
-        }))
-        .sort((a, b) => b.score - a.score)
-        .slice(0, k);
-}
