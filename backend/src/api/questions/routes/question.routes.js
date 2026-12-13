@@ -9,6 +9,7 @@ import {
   generateQuestionDraftCoachController,
   getSimilarQuestionsController,
   searchQuestionsSemanticController,
+  questionStatsController,
 } from "../controller/question.controller.js";
 import {
   createQuestionValidation,
@@ -31,7 +32,8 @@ router.post(
   generateQuestionDraftCoachController,
 );
 
-// Must stay ABOVE "/:questionHash", otherwise Express treats "search" as a hash
+// Must stay ABOVE "/:questionHash", otherwise Express treats "search"/"stats" as a hash
+router.get("/stats", questionStatsController); // dashboard numbers
 router.get(
   "/search",
   searchQuestionsValidation,

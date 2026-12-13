@@ -192,3 +192,8 @@
     padding: 16px;
   }
 }
+
+/* the navbar is sticky: keep the feed title visible after "scroll to feed" */
+.feed {
+  scroll-margin-top: 88px;
+}

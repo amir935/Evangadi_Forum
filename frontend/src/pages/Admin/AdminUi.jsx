@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { AlertCircle, RotateCw, X } from 'lucide-react';
+import { AlertCircle, RotateCw } from 'lucide-react';
 import { getErrorMessage } from '../../lib/errors.js';
 import s from './AdminPages.module.css';
 
@@ -64,66 +63,4 @@ export function SkeletonRows({ rows = 6, cols = 6 }) {
             ))}
         </tr>
     ));
-}
-
-/**
- * "Remove this question?" dialog with a required reason (sent to the author).
- * onConfirm(reason) must return a promise; errors are shown inside the dialog.
- */
-export function RemoveDialog({ title, quote, onCancel, onConfirm }) {
-    const [reason, setReason] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-
-    const submit = async (e) => {
-        e.preventDefault();
-        if (reason.trim().length < 5) {
-            setError('Please write a reason (at least 5 characters).');
-            return;
-        }
-        setBusy(true);
-        setError('');
-        try {
-            await onConfirm(reason.trim());
-        } catch (err) {
-            setError(getErrorMessage(err, 'Could not remove it. Please try again.'));
-            setBusy(false);
-        }
-    };
-
-    return (
-        <div className={s.backdrop} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !busy && onCancel()}>
-            <form className={s.modal} role="dialog" aria-modal="true" aria-labelledby="remove-title" onSubmit={submit}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <h2 id="remove-title">{title}</h2>
-                    <button type="button" className={s.btnText} onClick={onCancel} disabled={busy} aria-label="Close">
-                        <X size={18} />
-                    </button>
-                </div>
-                <p className={s.modalQuote}>“{quote}”</p>
-                <label className={s.label} htmlFor="remove-reason">
-                    Reason (sent to the author) <span className={s.required}>*</span>
-                </label>
-                <textarea
-                    id="remove-reason"
-                    className={s.textarea}
-                    style={{ minHeight: 96 }}
-                    value={reason}
-                    maxLength={500}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g. Please share the specific error instead of asking for full project code."
-                    autoFocus
-                />
-                {error && <p className={s.fieldError}>{error}</p>}
-                <div className={s.modalActions}>
-                    <button type="button" className={`btn ${s.btnSm} ${s.btnOutline}`} onClick={onCancel} disabled={busy}>
-                        Cancel
-                    </button>
-                    <button type="submit" className={`btn ${s.btnSm} ${s.btnDanger}`} disabled={busy}>
-                        {busy ? 'Removing…' : 'Remove'}
-                    </button>
-                </div>
-            </form>
-        </div>
-    );
 }

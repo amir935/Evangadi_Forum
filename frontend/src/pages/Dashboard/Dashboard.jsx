@@ -1,12 +1,13 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SquarePen, Library, BookOpen, Search, Sparkles, X, MessageSquare } from 'lucide-react';
 import { useAuth } from '../../contexts/useAuth.js';
-import { fetchQuestions, semanticSearch } from '../../services/forum/forum.service.js';
+import { fetchQuestionsPage, fetchQuestionStats, semanticSearch } from '../../services/forum/forum.service.js';
 import { getErrorMessage } from '../../lib/errors.js';
 import { useAsync } from '../../lib/useAsync.js';
 import { QuestionList, QuestionListSkeleton } from '../../components/QuestionList/QuestionList.jsx';
 import { ErrorState, EmptyState } from '../../components/States/States.jsx';
+import Pagination from '../../components/Pagination/Pagination.jsx';
 import { cn } from '../../lib/utils.js';
 import styles from './Dashboard.module.css';
 
@@ -16,50 +17,68 @@ const SHORTCUTS = [
     { to: '/rag-documents', icon: BookOpen, title: 'Knowledge base', text: 'Course library, uploads, and retrieval-backed context for threads' },
 ];
 
+const PAGE_SIZE = 10;
+
 export default function Dashboard() {
     const { user } = useAuth();
     const [params, setParams] = useSearchParams();
+    const feedRef = useRef(null);
     const search = params.get('search')?.trim() ?? '';
     const mode = params.get('mode') === 'ai' ? 'ai' : 'keyword';
+    const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
 
-    // newest 100 threads: the default list and the source of the stats
-    const feedReq = useAsync(() => fetchQuestions({ limit: 100 }), 'feed');
-    // only runs while a search is active
+    // forum-wide numbers for the cards (not just the visible page)
+    const statsReq = useAsync(fetchQuestionStats, 'stats');
+
     // AI search needs at least 5 characters (backend rule)
-    const tooShortForAi = mode === 'ai' && search.length < 5;
+    const isAi = Boolean(search) && mode === 'ai';
+    const tooShortForAi = isAi && search.length < 5;
 
-    // only runs while a search is active
-    const searchReq = useAsync(
-        () =>
-            !search || tooShortForAi
-                ? Promise.resolve([])
-                : mode === 'ai'
-                    ? semanticSearch(search)
-                    : fetchQuestions({ search }),
-        `${mode}|${search}`,
+    // feed and keyword search: the backend sends one page at a time
+    const listReq = useAsync(
+        () => (isAi ? Promise.resolve(null) : fetchQuestionsPage({ search, page, limit: PAGE_SIZE })),
+        `list|${mode}|${search}|${page}`,
+    );
+    // AI search returns its best matches at once; we page through them here,
+    // so changing page doesn't call the AI again
+    const aiReq = useAsync(
+        () => (isAi && !tooShortForAi ? semanticSearch(search) : Promise.resolve([])),
+        `ai|${isAi}|${search}`,
     );
 
-    const active = search ? searchReq : feedReq;
+    const active = isAi ? aiReq : listReq;
     const status = active.status;
-    const results = active.data ?? [];
     const error = active.status === 'error' ? getErrorMessage(active.error, 'Could not load questions.') : '';
     const load = active.reload;
-    const feed = useMemo(() => feedReq.data ?? [], [feedReq.data]);
 
-    const stats = useMemo(
-        () => [
-            { label: 'Questions', value: feed.length },
-            { label: 'Replies', value: feed.reduce((n, q) => n + q.answerCount, 0) },
-            { label: 'Unanswered', value: feed.filter(q => q.answerCount === 0).length },
-            { label: 'Yours', value: feed.filter(q => q.isMine).length },
-        ],
-        [feed],
-    );
+    const aiMatches = useMemo(() => aiReq.data ?? [], [aiReq.data]);
+    const total = isAi ? aiMatches.length : (listReq.data?.total ?? 0);
+    const results = isAi
+        ? aiMatches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+        : (listReq.data?.questions ?? []);
 
+    const stats = useMemo(() => {
+        const s = statsReq.data;
+        return [
+            { label: 'Questions', value: s?.questions },
+            { label: 'Replies', value: s?.replies },
+            { label: 'Unanswered', value: s?.unanswered },
+            { label: 'Yours', value: s?.mine },
+        ];
+    }, [statsReq.data]);
+
+    const setPage = next => {
+        const p = new URLSearchParams(params);
+        if (next > 1) p.set('page', String(next));
+        else p.delete('page');
+        setParams(p);
+        feedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     const setMode = next => {
         const p = new URLSearchParams(params);
         if (next === 'ai') p.set('mode', 'ai');
         else p.delete('mode');
+        p.delete('page'); // new results start on page 1
         setParams(p);
     };
     const clearSearch = () => setParams({});
@@ -89,20 +108,20 @@ export default function Dashboard() {
                 </div>
 
                 <hr className={styles.rule} />
-                <p className={styles.note}>Figures below describe the newest threads in this feed (up to 100 from the API).</p>
+                <p className={styles.note}>Figures below cover the whole forum.</p>
                 <div className={styles.stats}>
                     {stats.map(s => (
                         <div key={s.label} className={styles.stat}>
                             <span className={styles.statLabel}>{s.label}</span>
                             <span className={styles.statValue}>
-                                {feedReq.status === 'loading' ? '–' : s.value}
+                                {s.value ?? '–'}
                             </span>
                         </div>
                     ))}
                 </div>
             </section>
 
-            <section className={cn('card', styles.feed)}>
+            <section ref={feedRef} className={cn('card', styles.feed)}>
                 <header className={styles.feedHead}>
                     <div>
                         <h2 className={styles.feedTitle}>{search ? 'Search results' : 'Discussion feed'}</h2>
@@ -149,7 +168,7 @@ export default function Dashboard() {
                     </div>
                 )}
 
-                {status === 'ready' && results.length === 0 && (
+                {status === 'ready' && total === 0 && (
                     <div className={styles.pad}>
                         {search ? (
                             <EmptyState icon={Search} title="No matching questions">
@@ -175,8 +194,11 @@ export default function Dashboard() {
                     </div>
                 )}
 
-                {status === 'ready' && results.length > 0 && (
-                    <QuestionList questions={results} showScore={Boolean(search) && mode === 'ai'} />
+                {status === 'ready' && total > 0 && (
+                    <>
+                        <QuestionList questions={results} showScore={isAi} />
+                        <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
+                    </>
                 )}
             </section>
         </div>

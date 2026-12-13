@@ -29,6 +29,14 @@ import {
 import { formatDate } from "../../lib/format.js";
 import styles from "./QuestionDetail.module.css";
 
+// The AI answers a new question in the background right after it is posted.
+// For questions younger than this we keep checking until its answer appears.
+const AI_WAIT_MS = 2 * 60 * 1000;
+const AI_POLL_MS = 4000;
+
+const isRecent = (createdAt) =>
+  Date.now() - new Date(createdAt).getTime() < AI_WAIT_MS;
+
 export default function QuestionDetail() {
   const { questionHash } = useParams();
   const { user } = useAuth();
@@ -42,6 +50,8 @@ export default function QuestionDetail() {
 
 
   const [aiDraft, setAiDraft] = useState(null);
+  // true while we wait for the AI answer of a just-posted question
+  const [aiPending, setAiPending] = useState(false);
 
   // Answer submission state
   const [answerText, setAnswerText] = useState("");
@@ -82,6 +92,7 @@ export default function QuestionDetail() {
         setQuestion(data.question);
         setAnswers(data.answers || []);
         setAiDraft(data.aiDraft || null);
+        setAiPending(!data.aiDraft && isRecent(data.question.createdAt));
 
         // Load similar questions for sidebar
         try {
@@ -110,6 +121,30 @@ export default function QuestionDetail() {
       isMounted = false;
     };
   }, [questionHash]);
+
+  // Ask the server again every few seconds until the AI answer is ready
+  useEffect(() => {
+    if (!aiPending || !question) return undefined;
+
+    const stopAt = new Date(question.createdAt).getTime() + AI_WAIT_MS;
+    const timer = setInterval(async () => {
+      if (Date.now() > stopAt) {
+        setAiPending(false); // give up quietly; the stuck detector retries later
+        return;
+      }
+      try {
+        const data = await getSingleQuestion(questionHash);
+        if (data.aiDraft) {
+          setAiDraft(data.aiDraft);
+          setAiPending(false);
+        }
+      } catch {
+        // ignore one failed check; the next tick tries again
+      }
+    }, AI_POLL_MS);
+
+    return () => clearInterval(timer);
+  }, [aiPending, question, questionHash]);
 
   // Share URL to clipboard
   const handleShare = async () => {
@@ -497,16 +532,29 @@ export default function QuestionDetail() {
             )}
           </section>
 
+          {!aiDraft && aiPending && (
+            <article className={styles.aiDraftCard} aria-label="AI answer loading" aria-busy="true">
+              <header className={styles.aiDraftHeader}>
+                <Bot size={18} aria-hidden="true" />
+                <strong>AI answer</strong>
+              </header>
+              <p className={styles.aiDraftNote}>
+                The AI is writing a first answer to this question… it usually
+                takes a few seconds.
+              </p>
+            </article>
+          )}
+
           {aiDraft && (
             <article className={styles.aiDraftCard} aria-label="AI draft answer">
               <header className={styles.aiDraftHeader}>
                 <Bot size={18} aria-hidden="true" />
-                <strong>AI draft answer</strong>
+                <strong>AI answer</strong>
                 <span className={styles.aiDraftBadge}>Not reviewed by a mentor</span>
               </header>
               <p className={styles.aiDraftNote}>
-                Posted automatically because nobody had answered yet. It may be wrong,
-                so check it before relying on it. A mentor has been notified.
+                Written automatically by AI as soon as the question was posted. It
+                may be wrong, so check it before relying on it.
               </p>
               <div className={styles.aiDraftBody}>
                 <ReactMarkdown>{aiDraft.content}</ReactMarkdown>

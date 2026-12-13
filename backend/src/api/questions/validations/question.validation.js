@@ -107,6 +107,10 @@ export const listQuestionValidation = [
     .optional()
     .isInt({ min: 1, max: 200 })
     .withMessage("Limit must be 1-200"),
+  query("page")
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage("Page must be a positive number"),
   validationErrorHandler,
 ];
 

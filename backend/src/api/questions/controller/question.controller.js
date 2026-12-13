@@ -4,6 +4,7 @@ import {
   updateQuestionService,
   deleteQuestionService,
   listQuestionsService,
+  questionStatsService,
   getSingleQuestionService,
   getSimilarQuestionsService,
   searchQuestionsSemanticService,
@@ -72,15 +73,18 @@ export const deleteQuestionController = async (req, res, next) => {
 
 export const listQuestionsController = async (req, res, next) => {
   try {
-    const questions = await listQuestionsService({
+    const result = await listQuestionsService({
       userId: req.user.id,
       search: req.query.search,
       mine: req.query.mine === "true" || req.query.mine === "1",
       limit: req.query.limit,
+      page: req.query.page,
     });
-    res
-      .status(StatusCodes.OK)
-      .json({ success: true, count: questions.length, questions });
+    res.status(StatusCodes.OK).json({
+      success: true,
+      count: result.questions.length,
+      ...result, // questions, total, page, pageSize, totalPages
+    });
   } catch (error) {
     next(error);
   }
@@ -177,6 +181,15 @@ export const searchQuestionsSemanticController = async (req, res, next) => {
       message: "Semantic search completed successfully",
       ...result,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const questionStatsController = async (req, res, next) => {
+  try {
+    const stats = await questionStatsService({ userId: req.user.id });
+    res.status(StatusCodes.OK).json({ success: true, stats });
   } catch (error) {
     next(error);
   }

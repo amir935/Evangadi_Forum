@@ -62,7 +62,7 @@ async function claimQuestion(questionId) {
 
 function buildDraftPrompt(q) {
     return `You are a teaching assistant on Evangadi, a coding bootcamp forum.
-A student's question has had no reply for a while. Write a short, practical first answer.
+A student just posted this question. Write a short, practical first answer.
 
 Rules:
 - Plain Markdown, under 250 words.
@@ -81,9 +81,36 @@ async function createDraft(q) {
     if (!text) throw new Error("AI returned an empty draft");
     await safeExecute(
         `INSERT INTO ai_draft_answers (question_id, content) VALUES (?, ?)
-     ON DUPLICATE KEY UPDATE content = VALUES(content)`,
+     ON DUPLICATE KEY UPDATE content = VALUES(content), created_at = CURRENT_TIMESTAMP`,
         [q.question_id, text],
     );
+}
+
+async function hasDraft(questionId) {
+    const rows = await safeExecute(
+        "SELECT 1 FROM ai_draft_answers WHERE question_id = ? LIMIT 1",
+        [questionId],
+    );
+    return rows.length > 0;
+}
+
+/**
+ * Write the AI answer for a question right away (called after a question is
+ * posted or edited), so students don't wait for the stuck detector.
+ * Runs in the background: errors are logged, never thrown to the request.
+ */
+export async function answerQuestionWithAI(questionId) {
+    if (process.env.AI_AUTO_ANSWER_ENABLED === "false") return;
+    try {
+        const rows = await safeExecute(
+            "SELECT question_id, title, content FROM questions WHERE question_id = ?",
+            [questionId],
+        );
+        if (!rows.length) return; // deleted meanwhile
+        await createDraft(rows[0]);
+    } catch (err) {
+        console.error("[AI answer] failed for question", questionId, err.message);
+    }
 }
 
 
@@ -124,12 +151,16 @@ export async function runStuckCheck() {
         for (const q of questions) {
             if (!(await claimQuestion(q.question_id))) continue;
 
-            let draftPosted = false;
-            try {
-                await createDraft(q);
-                draftPosted = true;
-            } catch (err) {
-                console.error("[Stuck] AI draft failed for", q.question_id, err.message);
+            // The AI normally answered when the question was posted; only
+            // write one now if that failed (e.g. the AI was down then).
+            let draftPosted = await hasDraft(q.question_id);
+            if (!draftPosted) {
+                try {
+                    await createDraft(q);
+                    draftPosted = true;
+                } catch (err) {
+                    console.error("[Stuck] AI draft failed for", q.question_id, err.message);
+                }
             }
 
             try {

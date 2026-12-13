@@ -1,6 +1,12 @@
 import { safeExecute } from "../../../../db/config.js";
-import { BadRequestError, NotFoundError } from "../../../utils/errors/index.js";
+import {
+  BadRequestError,
+  NotFoundError,
+  ForbiddenError,
+} from "../../../utils/errors/index.js";
 import { notifyNewAnswer } from "../../telegram/service/telegram.service.js";
+import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
+import { assertAcceptableAnswer } from "../../questions/service/contentCheck.service.js";
 
 /**
  * Create a new answer to a question.
@@ -10,7 +16,7 @@ export async function createAnswerService({ questionId, content, userId }) {
 
   // 1. Fetch Question from DB
   const questionRows = await safeExecute(
-    `SELECT question_id, user_id FROM questions WHERE question_id = ?`,
+    `SELECT question_id, user_id, title, content FROM questions WHERE question_id = ?`,
     [questionId],
   );
 
@@ -24,6 +30,13 @@ export async function createAnswerService({ questionId, content, userId }) {
   if (question.user_id === userId) {
     throw new BadRequestError("You cannot answer your own question");
   }
+
+  // AI moderation: "thanks", "+1", spam, off-topic... are rejected (400) and never saved
+  await assertAcceptableAnswer({
+    questionTitle: question.title,
+    questionBody: question.content,
+    answer: cleanContent,
+  });
 
   // 3. Insert answer into answers table
   const insertResult = await safeExecute(
@@ -82,9 +95,10 @@ export async function updateAnswerService({
 
   // 1. Find the answer and its question
   const answerRows = await safeExecute(
-    `SELECT answer_id, question_id, user_id
-     FROM answers
-     WHERE answer_id = ?`,
+    `SELECT a.answer_id, a.question_id, a.user_id, q.title, q.content AS question_content
+     FROM answers a
+     JOIN questions q ON q.question_id = a.question_id
+     WHERE a.answer_id = ?`,
     [answerId],
   );
 
@@ -100,6 +114,12 @@ export async function updateAnswerService({
       "You are not allowed to edit this answer",
     );
   }
+
+  await assertAcceptableAnswer({
+    questionTitle: answer.title,
+    questionBody: answer.question_content,
+    answer: cleanContent,
+  });
 
   // 3. Update the answer
   await safeExecute(

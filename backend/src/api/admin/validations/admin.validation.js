@@ -7,14 +7,6 @@ const questionHashRule = param("questionHash")
   .matches(/^[a-f0-9]{16}$/)
   .withMessage("Invalid question id");
 
-const reasonRule = body("reason")
-  .isString()
-  .withMessage("A reason is required")
-  .bail()
-  .trim()
-  .isLength({ min: 5, max: 500 })
-  .withMessage("Reason must be between 5 and 500 characters");
-
 export const listUsersValidation = [
   query("search").optional().isString().trim().isLength({ max: 100 }),
   query("filter").optional().isIn(["all", "mentors", "telegram"]).withMessage("filter must be all, mentors or telegram"),
@@ -25,20 +17,6 @@ export const listUsersValidation = [
 export const setMentorValidation = [
   param("userId").isInt({ min: 1 }).withMessage("Invalid user id"),
   body("isMentor").isBoolean({ strict: true }).withMessage("isMentor must be true or false"),
-  validationErrorHandler,
-];
-
-export const listModerationValidation = [
-  query("type").optional().isIn(["questions", "answers"]).withMessage("type must be questions or answers"),
-  pageRule,
-  validationErrorHandler,
-];
-
-export const removeQuestionValidation = [questionHashRule, reasonRule, validationErrorHandler];
-
-export const removeAnswerValidation = [
-  param("answerId").isInt({ min: 1 }).withMessage("Invalid answer id"),
-  reasonRule,
   validationErrorHandler,
 ];
 

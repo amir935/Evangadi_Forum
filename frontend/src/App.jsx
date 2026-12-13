@@ -18,7 +18,6 @@ import RagDocuments from "./pages/RagDocuments/RagDocuments";
 import AdminLayout from "./pages/Admin/AdminLayout";
 import AdminOverview from "./pages/Admin/AdminOverview";
 import AdminUsers from "./pages/Admin/AdminUsers";
-import AdminModeration from "./pages/Admin/AdminModeration";
 import AdminStuck from "./pages/Admin/AdminStuck";
 import AdminKnowledgeBase from "./pages/Admin/AdminKnowledgeBase";
 import AdminHealth from "./pages/Admin/AdminHealth";
@@ -88,7 +87,6 @@ function App() {
       >
         <Route index element={<AdminOverview />} />
         <Route path="users" element={<AdminUsers />} />
-        <Route path="moderation" element={<AdminModeration />} />
         <Route path="stuck" element={<AdminStuck />} />
         <Route path="knowledge-base" element={<AdminKnowledgeBase />} />
         <Route path="health" element={<AdminHealth />} />

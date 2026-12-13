@@ -2,24 +2,38 @@ import { useState } from "react";
 import { apiClient } from "../../services/core/api.client";
 import { useAsync } from "../../lib/useAsync.js";
 import { MessageSquare, Plus, Pencil, Trash2 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { fetchQuestionsPage } from "../../services/forum/forum.service.js";
+import Pagination from "../Pagination/Pagination.jsx";
 import styles from "./MyQuestions.module.css";
 
-// Load only the current user's questions
-const fetchMyQuestions = async () => {
-  const response = await apiClient.get("/api/questions?mine=true");
-  return response.data.questions;
-};
+const PAGE_SIZE = 10;
 
 function MyQuestions() {
+  const [params, setParams] = useSearchParams();
+  const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
+
+  // Load one page of the current user's questions.
   // useAsync runs the request and tracks loading/error/data for us
   // (no setState inside our own useEffect).
-  const myQuestions = useAsync(fetchMyQuestions, "my-questions");
+  const myQuestions = useAsync(
+    () => fetchQuestionsPage({ mine: true, page, limit: PAGE_SIZE }),
+    `my-questions|${page}`,
+  );
   const loading = myQuestions.status === "loading";
   const error =
     myQuestions.status === "error" ? "Failed to fetch questions." : null;
-  const questions = myQuestions.data ?? [];
-  const setQuestions = myQuestions.setData;
+  const questions = myQuestions.data?.questions ?? [];
+  const total = myQuestions.data?.total ?? 0;
+
+  // Change only the list inside the page data (keeps total/page as they are)
+  const setQuestions = (update) =>
+    myQuestions.setData((prev) => ({ ...prev, questions: update(prev.questions) }));
+
+  const setPage = (next) => {
+    setParams(next > 1 ? { page: String(next) } : {});
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   // Edit states
   const [editingHash, setEditingHash] = useState(null);
@@ -51,10 +65,12 @@ function MyQuestions() {
       setSaving(true);
       setActionError("");
 
-      await apiClient.put(`/api/questions/${editingHash}`, {
-        title: editTitle,
-        content: editContent,
-      });
+      // the AI checks the edit before it is saved, so allow longer than 10 s
+      await apiClient.put(
+        `/api/questions/${editingHash}`,
+        { title: editTitle, content: editContent },
+        { timeout: 30000 },
+      );
 
       // Show the saved text right away (no reload/flash of the whole list)
       setQuestions((previousQuestions) =>
@@ -71,7 +87,9 @@ function MyQuestions() {
     } catch (err) {
       console.error("Error updating question:", err);
       setActionError(
-        err.response?.data?.message || "Failed to update question.",
+        err.response?.data?.msg ||
+          err.response?.data?.message ||
+          "Failed to update question.",
       );
     } finally {
       setSaving(false);
@@ -91,14 +109,21 @@ function MyQuestions() {
       await apiClient.delete(`/api/questions/${questionHash}`);
 
       // Remove the deleted question from the displayed list
-      setQuestions((previousQuestions) =>
-        previousQuestions.filter((q) => q.questionHash !== questionHash),
-      );
+      const leftOnPage = questions.length - 1;
+      myQuestions.setData((prev) => ({
+        ...prev,
+        total: prev.total - 1,
+        questions: prev.questions.filter((q) => q.questionHash !== questionHash),
+      }));
+      // Deleted the last one on this page → show the page before it
+      if (leftOnPage === 0 && page > 1) setPage(page - 1);
     } catch (err) {
       console.error("Error deleting question:", err);
 
       setActionError(
-        err.response?.data?.message || "Failed to delete question.",
+        err.response?.data?.msg ||
+          err.response?.data?.message ||
+          "Failed to delete question.",
       );
     }
   };
@@ -137,7 +162,7 @@ function MyQuestions() {
           </div>
         )}
 
-        {!loading && !error && questions.length === 0 && (
+        {!loading && !error && total === 0 && (
           <div className={styles["empty-state-box"]}>
             <p>
               You have not asked any questions yet. Use Ask a Question in the
@@ -243,6 +268,15 @@ function MyQuestions() {
               </div>
             ))}
           </div>
+        )}
+
+        {!loading && !error && (
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPage={setPage}
+          />
         )}
       </div>
     </div>

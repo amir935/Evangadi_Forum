@@ -159,7 +159,7 @@ export default function Auth() {
     try {
       if (isLogin) {
         // Login flow
-        const result = await login({ email: normalizedEmail, password });
+        await login({ email: normalizedEmail, password });
         setSuccessMessage('Sign-in successful. Redirecting...');
         // Clear form fields
         setEmail('');
@@ -168,13 +168,9 @@ export default function Auth() {
         // Delay redirect to show successful message
         await new Promise(resolve => setTimeout(resolve, 1000));
 
-        // Go back to the page the user tried to open (if any). Otherwise admins
-        // start in the admin console and everyone else on the forum home.
-        // (/dashboard is the default start page, so it doesn't count as a
-        // "specific page" — admins still go to the admin console then.)
-        const home = result?.user?.isAdmin ? '/admin' : '/dashboard';
-        const wanted = location.state?.from?.pathname;
-        const from = wanted && wanted !== '/dashboard' ? wanted : home;
+        // Go back to the page the user tried to open, or the forum home.
+        // Admins open the admin console from the sidebar link.
+        const from = location.state?.from?.pathname || '/dashboard';
         navigate(from, { replace: true });
       } else {
         // Registration flow

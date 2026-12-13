@@ -7,10 +7,12 @@ import { apiClient } from "../core/api.client.js";
  */
 export async function postAnswer(questionId, content) {
   try {
-    const response = await apiClient.post("/api/answers", {
-      questionId,
-      content,
-    });
+    // the AI checks the answer before it is saved, so allow a bit longer than 10 s
+    const response = await apiClient.post(
+      "/api/answers",
+      { questionId, content },
+      { timeout: 30000 },
+    );
     return response.data.data;
   } catch (error) {
     const message =
@@ -28,9 +30,11 @@ export async function postAnswer(questionId, content) {
  */
 export async function updateAnswer(answerId, content) {
   try {
-    const response = await apiClient.put(`/api/answers/${answerId}`, {
-      content,
-    });
+    const response = await apiClient.put(
+      `/api/answers/${answerId}`,
+      { content },
+      { timeout: 30000 },
+    );
     return response.data.data;
   } catch (error) {
     const message =

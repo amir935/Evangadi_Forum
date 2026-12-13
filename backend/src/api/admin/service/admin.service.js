@@ -1,9 +1,6 @@
 import { safeExecute } from "../../../../db/config.js";
 import { NotFoundError } from "../../../utils/errors/index.js";
-import {
-  sendTelegramMessage,
-  notifyNewAnswer,
-} from "../../telegram/service/telegram.service.js";
+import { notifyNewAnswer } from "../../telegram/service/telegram.service.js";
 import {
   STUCK_AFTER_MINUTES,
   isStuckDetectorEnabled,
@@ -19,13 +16,6 @@ import {
 const PAGE_SIZE = 10;
 
 const toPage = (value) => Math.max(1, Math.floor(Number(value) || 1));
-
-const notifyQuietly = (chatId, text) => {
-  if (!chatId) return;
-  sendTelegramMessage(chatId, text).catch((err) =>
-    console.warn("[Admin] Telegram notice failed:", err.message),
-  );
-};
 
 export async function getOverviewService() {
   const [totals] = await safeExecute(
@@ -147,107 +137,6 @@ export async function setMentorService({ userId, isMentor }) {
   ]);
   if (result.affectedRows === 0) throw new NotFoundError("User not found");
   return { id: userId, isMentor };
-}
-
-/* ------------------------------------------------------------------ */
-/* Moderation                                                         */
-/* ------------------------------------------------------------------ */
-
-export async function listModerationService({ type, page }) {
-  const current = toPage(page);
-  const offset = (current - 1) * PAGE_SIZE;
-
-  if (type === "answers") {
-    const [{ total }] = await safeExecute("SELECT COUNT(*) AS total FROM answers", []);
-    const rows = await safeExecute(
-      `SELECT a.answer_id, a.content, a.created_at,
-              q.title AS question_title, q.question_hash,
-              u.first_name, u.last_name
-         FROM answers a
-         JOIN questions q ON q.question_id = a.question_id
-         JOIN users u ON u.user_id = a.user_id
-        ORDER BY a.created_at DESC, a.answer_id DESC
-        LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
-      [],
-    );
-    return {
-      items: rows.map((r) => ({
-        id: r.answer_id,
-        preview: r.content.slice(0, 220),
-        questionTitle: r.question_title,
-        questionHash: r.question_hash,
-        author: `${r.first_name} ${r.last_name}`,
-        createdAt: r.created_at,
-      })),
-      total: Number(total),
-      page: current,
-      pageSize: PAGE_SIZE,
-    };
-  }
-
-  const [{ total }] = await safeExecute("SELECT COUNT(*) AS total FROM questions", []);
-  const rows = await safeExecute(
-    `SELECT q.question_hash, q.title, q.created_at, u.first_name, u.last_name,
-            (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS replies
-       FROM questions q
-       JOIN users u ON u.user_id = q.user_id
-      ORDER BY q.created_at DESC, q.question_id DESC
-      LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
-    [],
-  );
-  return {
-    items: rows.map((r) => ({
-      id: r.question_hash,
-      title: r.title,
-      author: `${r.first_name} ${r.last_name}`,
-      createdAt: r.created_at,
-      replies: Number(r.replies),
-    })),
-    total: Number(total),
-    page: current,
-    pageSize: PAGE_SIZE,
-  };
-}
-
-export async function removeQuestionService({ questionHash, reason }) {
-  const rows = await safeExecute(
-    `SELECT q.question_id, q.title, u.telegram_chat_id
-       FROM questions q JOIN users u ON u.user_id = q.user_id
-      WHERE q.question_hash = ?`,
-    [questionHash],
-  );
-  if (!rows.length) throw new NotFoundError("Question not found");
-  const q = rows[0];
-
-  // answers, drafts and vectors are removed by ON DELETE CASCADE
-  await safeExecute("DELETE FROM questions WHERE question_id = ?", [q.question_id]);
-
-  notifyQuietly(
-    q.telegram_chat_id,
-    `🛡️ Your question was removed by an admin:\n"${q.title}"\n\nReason: ${reason}`,
-  );
-  return { id: questionHash };
-}
-
-export async function removeAnswerService({ answerId, reason }) {
-  const rows = await safeExecute(
-    `SELECT a.answer_id, q.title, u.telegram_chat_id
-       FROM answers a
-       JOIN questions q ON q.question_id = a.question_id
-       JOIN users u ON u.user_id = a.user_id
-      WHERE a.answer_id = ?`,
-    [answerId],
-  );
-  if (!rows.length) throw new NotFoundError("Answer not found");
-  const a = rows[0];
-
-  await safeExecute("DELETE FROM answers WHERE answer_id = ?", [answerId]);
-
-  notifyQuietly(
-    a.telegram_chat_id,
-    `🛡️ Your answer on "${a.title}" was removed by an admin.\n\nReason: ${reason}`,
-  );
-  return { id: answerId };
 }
 
 /* ------------------------------------------------------------------ */

@@ -8,6 +8,8 @@ import {
 import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
 import { embedText } from "../../../rag/service/embedding.service.js";
 import { notifyNewQuestion } from "../../telegram/service/telegram.service.js";
+import { assertAcceptableQuestion } from "./contentCheck.service.js";
+import { answerQuestionWithAI } from "./stuckDetector.service.js";
 
 // Minimum cosine similarity for /similar (0–1). Override with RECOMMEND_THRESHOLD in .env.
 export const RECOMMEND_THRESHOLD =
@@ -42,6 +44,10 @@ const newQuestionHash = () => crypto.randomBytes(8).toString("hex");
 async function createQuestionService({ userId, title, body }) {
   const cleanTitle = title.trim();
   const cleanBody = body.trim();
+
+  // AI moderation: spam / gibberish / off-topic is rejected (400) and never saved
+  await assertAcceptableQuestion({ title: cleanTitle, body: cleanBody });
+
   const questionHash = newQuestionHash();
 
   await safeExecute(
@@ -62,6 +68,9 @@ async function createQuestionService({ userId, title, body }) {
       err.message,
     ),
   );
+
+  // The AI writes a first answer right away (in the background)
+  answerQuestionWithAI(rows[0].question_id);
 
   notifyNewQuestion({
     askerId: userId,
@@ -96,12 +105,17 @@ async function updateQuestionService({ questionHash, userId, title, body }) {
     throw new ForbiddenError("You are not allowed to edit this question");
   }
 
+  await assertAcceptableQuestion({ title: cleanTitle, body: cleanBody });
+
   await safeExecute(
     `UPDATE questions
      SET title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
      WHERE question_id = ?`,
     [cleanTitle, cleanBody, question.question_id],
   );
+
+  // The question changed, so the AI answer is rewritten too (background)
+  answerQuestionWithAI(question.question_id);
 
   // 4. Refresh the question embedding in the background
   indexQuestion(question.question_id).catch((err) =>
@@ -156,7 +170,7 @@ function clampLimit(value, fallback, max) {
   return Math.min(max, n);
 }
 
-async function listQuestionsService({ userId, search, mine, limit }) {
+async function listQuestionsService({ userId, search, mine, limit, page }) {
   const where = [];
   const params = [];
 
@@ -168,15 +182,52 @@ async function listQuestionsService({ userId, search, mine, limit }) {
     where.push("(q.title LIKE ? OR q.content LIKE ?)");
     params.push(`%${search}%`, `%${search}%`);
   }
+  const whereSql = where.length ? ` WHERE ${where.join(" AND ")}` : "";
 
-  const sql =
+  // Pagination: ?page=2&limit=10 → rows 11–20. Without page, page 1.
+  const pageSize = clampLimit(limit, 100, 200);
+  const currentPage = clampLimit(page, 1, 100000);
+  const offset = (currentPage - 1) * pageSize;
+
+  const [{ total }] = await safeExecute(
+    `SELECT COUNT(*) AS total FROM questions q${whereSql}`,
+    params,
+  );
+
+  const rows = await safeExecute(
     QUESTION_SELECT +
-    (where.length ? ` WHERE ${where.join(" AND ")}` : "") +
-    " ORDER BY q.created_at DESC, q.question_id DESC" +
-    ` LIMIT ${clampLimit(limit, 100, 200)}`;
+      whereSql +
+      " ORDER BY q.created_at DESC, q.question_id DESC" +
+      ` LIMIT ${pageSize} OFFSET ${offset}`,
+    params,
+  );
 
-  const rows = await safeExecute(sql, params);
-  return rows.map((row) => toQuestion(row, userId));
+  return {
+    questions: rows.map((row) => toQuestion(row, userId)),
+    total: Number(total),
+    page: currentPage,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(Number(total) / pageSize)),
+  };
+}
+
+/** Numbers for the dashboard cards — counted over the WHOLE forum, not one page. */
+async function questionStatsService({ userId }) {
+  const [row] = await safeExecute(
+    `SELECT
+       (SELECT COUNT(*) FROM questions) AS questions,
+       (SELECT COUNT(*) FROM answers) AS replies,
+       (SELECT COUNT(*) FROM questions q
+          WHERE NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)) AS unanswered,
+       (SELECT COUNT(*) FROM questions WHERE user_id = ?) AS mine`,
+    [userId],
+  );
+  return {
+    questions: Number(row.questions),
+    replies: Number(row.replies),
+    unanswered: Number(row.unanswered),
+    mine: Number(row.mine),
+  };
 }
 
 async function getSingleQuestionService({ questionHash, currentUserId }) {
@@ -430,6 +481,7 @@ export {
   updateQuestionService,
   deleteQuestionService,
   listQuestionsService,
+  questionStatsService,
   getSingleQuestionService,
   getSimilarQuestionsService,
   searchQuestionsSemanticService,

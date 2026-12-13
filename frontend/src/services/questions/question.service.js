@@ -2,7 +2,12 @@ import { apiClient } from "../core/api.client.js";
 
 export async function createQuestion({ title, content }) {
   try {
-    const response = await apiClient.post("/api/questions", { title, content });
+    // the AI checks the post before it is saved, so allow a bit longer than 10 s
+    const response = await apiClient.post(
+      "/api/questions",
+      { title, content },
+      { timeout: 30000 },
+    );
     return response.data.data;
   } catch (error) {
     const message =

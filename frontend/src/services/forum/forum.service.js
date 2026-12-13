@@ -14,6 +14,34 @@ export const fetchQuestions = async ({ search, mine, limit } = {}) => {
     return data.questions;
 };
 
+/**
+ * GET /questions?page=&limit= — one page of questions plus paging info:
+ * { questions, total, page, pageSize, totalPages }
+ */
+export const fetchQuestionsPage = async ({ search, mine, page = 1, limit = 10 } = {}) => {
+    const { data } = await apiClient.get('/questions', {
+        params: {
+            ...(search ? { search } : {}),
+            ...(mine ? { mine: true } : {}),
+            page,
+            limit,
+        },
+    });
+    return {
+        questions: data.questions,
+        total: data.total,
+        page: data.page,
+        pageSize: data.pageSize,
+        totalPages: data.totalPages,
+    };
+};
+
+/** GET /questions/stats — forum-wide counts for the dashboard cards */
+export const fetchQuestionStats = async () => {
+    const { data } = await apiClient.get('/questions/stats');
+    return data.stats;
+};
+
 /** GET /questions/search — AI similarity search */
 export const semanticSearch = async (query, k = 20) => {
     const { data } = await apiClient.get('/questions/search', {
@@ -60,16 +88,3 @@ export const createAnswer = async (questionHash, body) => {
     const { data } = await apiClient.post('/answers', { questionHash, body });
     return data.answer;
 };
-
-// ---------- admin moderation (admins only; the backend answers 403 for everyone else) ----------
-
-/** DELETE /admin/questions/:hash  { reason } — the author is notified */
-export const adminRemoveQuestion = async (questionHash, reason) => {
-    await apiClient.delete(`/admin/questions/${questionHash}`, { data: { reason } });
-};
-
-/** DELETE /admin/answers/:id  { reason } — the author is notified */
-export const adminRemoveAnswer = async (answerId, reason) => {
-    await apiClient.delete(`/admin/answers/${answerId}`, { data: { reason } });
-};
-

@@ -27,18 +27,6 @@ export const setMentorController = handle((req) =>
   admin.setMentorService({ userId: Number(req.params.userId), isMentor: req.body.isMentor }),
 );
 
-export const listModerationController = handle((req) =>
-  admin.listModerationService({ type: req.query.type || "questions", page: req.query.page }),
-);
-
-export const removeQuestionController = handle((req) =>
-  admin.removeQuestionService({ questionHash: req.params.questionHash, reason: req.body.reason }),
-);
-
-export const removeAnswerController = handle((req) =>
-  admin.removeAnswerService({ answerId: Number(req.params.answerId), reason: req.body.reason }),
-);
-
 export const listStuckController = handle(() => admin.listStuckService());
 
 export const postDraftController = handle((req) =>
