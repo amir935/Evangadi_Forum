@@ -85,8 +85,8 @@ export default function Dashboard() {
 
     return (
         <div className={styles.page}>
-            <section className={cn('card', styles.hero)}>
-                <p className="eyebrow">Forum home</p>
+            <section className={cn(styles.card, styles.hero)}>
+                <p className={styles.eyebrow}>Forum home</p>
                 <h2 className={styles.greeting}>Good to see you, {user.firstName}.</h2>
                 <p className={styles.intro}>
                     Start a topic, revisit your own threads, or skim the live feed. Search above works from any page
@@ -121,7 +121,7 @@ export default function Dashboard() {
                 </div>
             </section>
 
-            <section ref={feedRef} className={cn('card', styles.feed)}>
+            <section ref={feedRef} className={cn(styles.card, styles.feed)}>
                 <header className={styles.feedHead}>
                     <div>
                         <h2 className={styles.feedTitle}>{search ? 'Search results' : 'Discussion feed'}</h2>
@@ -156,7 +156,7 @@ export default function Dashboard() {
                             </button>
                         </div>
                     ) : (
-                        <span className="badge badge-solid">Newest threads</span>
+                        <span className={styles.badge}>Newest threads</span>
                     )}
                 </header>
 
@@ -183,7 +183,7 @@ export default function Dashboard() {
                                 icon={MessageSquare}
                                 title="No questions yet"
                                 action={
-                                    <Link to="/questions/ask" className="btn btn-primary">
+                                    <Link to="/questions/ask" className={styles.btnPrimary}>
                                         Ask the first question
                                     </Link>
                                 }

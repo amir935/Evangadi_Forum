@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../lib/errors.js';
 import { formatWaiting } from '../../lib/format.js';
 import { fetchStuck, postDraftAsAnswer, dismissStuck, setStuckDetector } from '../../services/admin/admin.service.js';
 import { AdminError } from './AdminUi.jsx';
-import s from './AdminPages.module.css';
+import s from './AdminStuck.module.css';
 
 /** One stuck question: AI draft (if any), edit it, post it as a real answer, or dismiss. */
 function StuckCard({ question, onDone }) {
@@ -75,11 +75,11 @@ function StuckCard({ question, onDone }) {
             {error && <p className={s.fieldError}>{error}</p>}
 
             <div className={s.actionsRow}>
-                <button type="button" className={`btn btn-primary ${s.btnSm}`} onClick={post} disabled={busy}>
+                <button type="button" className={`${s.btn} ${s.btnPrimary} ${s.btnSm}`} onClick={post} disabled={busy}>
                     {busy ? 'Working…' : 'Post as answer'}
                 </button>
                 {question.draft && (
-                    <button type="button" className={`btn ${s.btnSm} ${s.btnOutline}`} onClick={() => setEditing((v) => !v)} disabled={busy}>
+                    <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnOutline}`} onClick={() => setEditing((v) => !v)} disabled={busy}>
                         {editing ? 'Preview' : 'Edit draft'}
                     </button>
                 )}

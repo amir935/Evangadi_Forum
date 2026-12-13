@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../lib/errors.js';
 import { fetchUsers, setMentor } from '../../services/admin/admin.service.js';
 import Avatar from '../../components/Avatar/Avatar.jsx';
 import { AdminError, Pager, SkeletonRows, StatusPill } from './AdminUi.jsx';
-import s from './AdminPages.module.css';
+import s from './AdminUsers.module.css';
 
 const FILTERS = [
     { id: 'all', label: 'All' },
@@ -96,7 +96,7 @@ export default function AdminUsers() {
                         <p>Try clearing your search or switching back to all users.</p>
                         <button
                             type="button"
-                            className={`btn ${s.btnSm} ${s.btnOutline}`}
+                            className={`${s.btn} ${s.btnSm} ${s.btnOutline}`}
                             onClick={() => {
                                 setSearchInput('');
                                 chooseFilter('all');

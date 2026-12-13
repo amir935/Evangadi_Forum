@@ -1,6 +1,6 @@
 import { AlertCircle, RotateCw } from 'lucide-react';
 import { getErrorMessage } from '../../lib/errors.js';
-import s from './AdminPages.module.css';
+import s from './AdminUi.module.css';
 
 const STATUS_LABEL = { online: 'Online', busy: 'Busy', down: 'Down', not_set: 'Not set' };
 
@@ -21,7 +21,7 @@ export function AdminError({ title = 'Something went wrong', error, onRetry }) {
                 </span>
             </span>
             {onRetry && (
-                <button type="button" className={`btn ${s.btnSm} ${s.btnOutline}`} onClick={onRetry}>
+                <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnOutline}`} onClick={onRetry}>
                     <RotateCw size={14} /> Try again
                 </button>
             )}
@@ -41,10 +41,10 @@ export function Pager({ page, pageSize, total, onPage, label = 'items' }) {
                 Showing {from}–{to} of {total} {label}
             </span>
             <div className={s.pagerButtons}>
-                <button type="button" className={`btn ${s.btnSm} ${s.btnOutline}`} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+                <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnOutline}`} disabled={page <= 1} onClick={() => onPage(page - 1)}>
                     Previous
                 </button>
-                <button type="button" className={`btn ${s.btnSm} ${s.btnOutline}`} disabled={page >= last} onClick={() => onPage(page + 1)}>
+                <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnOutline}`} disabled={page >= last} onClick={() => onPage(page + 1)}>
                     Next
                 </button>
             </div>

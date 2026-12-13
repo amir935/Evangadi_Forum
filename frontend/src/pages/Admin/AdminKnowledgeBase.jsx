@@ -6,7 +6,7 @@ import { formatDate } from '../../lib/format.js';
 import { getErrorMessage } from '../../lib/errors.js';
 import { fetchDocuments, deleteDocument } from '../../services/admin/admin.service.js';
 import { AdminError, SkeletonRows, StatusPill } from './AdminUi.jsx';
-import s from './AdminPages.module.css';
+import s from './AdminKnowledgeBase.module.css';
 
 // document status in the DB → pill color + label
 const STATUS = {
@@ -47,7 +47,7 @@ export default function AdminKnowledgeBase() {
                         Uploaded PDFs
                     </h2>
                 </div>
-                <Link to="/rag-documents" className="btn btn-primary" style={{ height: 36 }}>
+                <Link to="/rag-documents" className={`${s.btn} ${s.btnPrimary}`} style={{ height: 36 }}>
                     <Upload size={15} /> Upload PDF
                 </Link>
             </div>
@@ -102,7 +102,7 @@ export default function AdminKnowledgeBase() {
                                                 <td>
                                                     <button
                                                         type="button"
-                                                        className={`btn ${s.btnSm} ${s.btnDangerOutline}`}
+                                                        className={`${s.btn} ${s.btnSm} ${s.btnDangerOutline}`}
                                                         onClick={() => remove(d)}
                                                         disabled={deletingId === d.id}
                                                     >

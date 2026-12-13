@@ -6,7 +6,7 @@ import { timeAgo, formatWaiting } from '../../lib/format.js';
 import { fetchOverview } from '../../services/admin/admin.service.js';
 import Avatar from '../../components/Avatar/Avatar.jsx';
 import { AdminError } from './AdminUi.jsx';
-import s from './AdminPages.module.css';
+import s from './AdminOverview.module.css';
 
 const greeting = () => {
     const h = new Date().getHours();
@@ -104,10 +104,10 @@ export default function AdminOverview() {
                                     </p>
                                 </div>
                                 <div className={s.rowActions}>
-                                    <Link to={`/questions/${q.id}`} className={`btn ${s.btnSm} ${s.btnOutline}`}>
+                                    <Link to={`/questions/${q.id}`} className={`${s.btn} ${s.btnSm} ${s.btnOutline}`}>
                                         View
                                     </Link>
-                                    <Link to="/admin/stuck" className={`btn ${s.btnSm} ${s.btnAi}`}>
+                                    <Link to="/admin/stuck" className={`${s.btn} ${s.btnSm} ${s.btnAi}`}>
                                         <Sparkles size={13} /> {q.draft ? 'AI draft' : 'Answer'}
                                     </Link>
                                 </div>

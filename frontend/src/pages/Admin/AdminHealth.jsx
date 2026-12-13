@@ -2,7 +2,7 @@ import { RotateCw } from 'lucide-react';
 import { useAsync } from '../../lib/useAsync.js';
 import { fetchHealth } from '../../services/admin/admin.service.js';
 import { AdminError, StatusPill } from './AdminUi.jsx';
-import s from './AdminPages.module.css';
+import s from './AdminHealth.module.css';
 
 const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -42,7 +42,7 @@ export default function AdminHealth() {
                         <h3 className={s.cardTitle}>Recent errors</h3>
                         <p className={s.cardSub}>Last 50 warnings and errors since the server started</p>
                     </div>
-                    <button type="button" className={`btn ${s.btnSm} ${s.btnOutline}`} onClick={req.reload}>
+                    <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnOutline}`} onClick={req.reload}>
                         <RotateCw size={13} /> Refresh
                     </button>
                 </div>

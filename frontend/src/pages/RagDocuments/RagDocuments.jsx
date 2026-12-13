@@ -18,7 +18,6 @@ import {
   queryDocument,
   fetchPdfObjectUrl,
 } from '../../services/rag/rag.service.js';
-import ui from '../../styles/pageStates.module.css';
 import styles from './RagDocuments.module.css';
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -248,15 +247,15 @@ export default function RagDocuments() {
           <h2 className={styles.rag__sectionTitle}>My documents</h2>
 
           {isLoading ? (
-            <div className={`${ui.pageStates__message} ${ui['pageStates__message--loading']}`}>
+            <div className={`${styles.pageStates__message} ${styles['pageStates__message--loading']}`}>
               Loading documents…
             </div>
           ) : listError ? (
-            <div className={`${ui.pageStates__message} ${ui['pageStates__message--error']}`}>
+            <div className={`${styles.pageStates__message} ${styles['pageStates__message--error']}`}>
               {listError}
             </div>
           ) : documents.length === 0 ? (
-            <div className={`${ui.pageStates__message} ${ui['pageStates__message--empty']}`}>
+            <div className={`${styles.pageStates__message} ${styles['pageStates__message--empty']}`}>
               No documents yet. Upload your first PDF above.
             </div>
           ) : (
@@ -290,7 +289,7 @@ export default function RagDocuments() {
 
         <div className={styles.rag__card}>
           {!activeDoc ? (
-            <div className={ui.pageStates__panel}>
+            <div className={styles.pageStates__panel}>
               <p>Select a document on the left, or upload a new PDF.</p>
             </div>
           ) : (
@@ -314,14 +313,14 @@ export default function RagDocuments() {
               </header>
 
               {activeDoc.status === 'processing' && (
-                <div className={`${ui.pageStates__message} ${ui['pageStates__message--loading']}`}>
+                <div className={`${styles.pageStates__message} ${styles['pageStates__message--loading']}`}>
                   <Loader2 size={18} className={styles.rag__spin} aria-hidden='true' />{' '}
                   This document is still being processed. It will be ready shortly.
                 </div>
               )}
 
               {activeDoc.status === 'failed' && (
-                <div className={`${ui.pageStates__message} ${ui['pageStates__message--error']}`}>
+                <div className={`${styles.pageStates__message} ${styles['pageStates__message--error']}`}>
                   Processing failed: {activeDoc.error_message || 'unknown error'}.
                   Delete it and try uploading again.
                 </div>
@@ -413,7 +412,7 @@ export default function RagDocuments() {
 
                       {searchResults &&
                         (searchResults.length === 0 ? (
-                          <div className={`${ui.pageStates__message} ${ui['pageStates__message--empty']}`}>
+                          <div className={`${styles.pageStates__message} ${styles['pageStates__message--empty']}`}>
                             No matching passages in this document.
                           </div>
                         ) : (
@@ -437,12 +436,12 @@ export default function RagDocuments() {
                   {tab === 'preview' && (
                     <div className={styles.rag__panel} role='tabpanel'>
                       {isPdfLoading && (
-                        <div className={`${ui.pageStates__message} ${ui['pageStates__message--loading']}`}>
+                        <div className={`${styles.pageStates__message} ${styles['pageStates__message--loading']}`}>
                           Loading preview…
                         </div>
                       )}
                       {pdfError && (
-                        <div className={`${ui.pageStates__message} ${ui['pageStates__message--error']}`}>
+                        <div className={`${styles.pageStates__message} ${styles['pageStates__message--error']}`}>
                           {pdfError}
                         </div>
                       )}

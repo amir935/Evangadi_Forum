@@ -1,0 +1,16 @@
+/* Round initials badge — styles used only by Avatar.jsx
+   (size, font size and color change per person, so they stay inline) */
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 500;
+  color: #0f172a;
+}
+
+/* orange outline, e.g. for the signed-in user */
+.ring {
+  box-shadow: 0 0 0 2px #fdba74;
+}

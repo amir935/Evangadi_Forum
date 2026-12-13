@@ -1,0 +1,61 @@
+/* Empty and error boxes — styles used only by States.jsx */
+
+.box {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--ink-2);
+  background: var(--panel);
+  border: 1px dashed #cbd5e1;
+  border-radius: var(--radius);
+}
+.box h3 {
+  margin: 12px 0 6px;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.box p {
+  margin: 0 auto;
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* red version for errors */
+.error {
+  background: var(--red-soft);
+  border-color: var(--red-line);
+}
+.errorIcon {
+  color: var(--red);
+}
+
+/* space above the button/link under the text */
+.action {
+  margin-top: 18px;
+}
+
+/* "Try again" button */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.btn:hover {
+  background: var(--panel-2);
+  border-color: var(--border-hover);
+}

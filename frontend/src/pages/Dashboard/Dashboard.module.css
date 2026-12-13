@@ -1,3 +1,61 @@
+/* Dashboard page — styles used only by Dashboard.jsx */
+
+/* white box with a border (was the global .card) */
+.card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* small orange label above a title (was the global .eyebrow) */
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--orange-deep);
+}
+
+/* "Newest threads" tag (was the global .badge .badge-solid) */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--orange);
+  border-radius: 4px;
+}
+
+/* orange "Ask the first question" button (was the global .btn .btn-primary) */
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  background: var(--orange);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.btnPrimary:hover {
+  color: #fff;
+  background: var(--orange-dark);
+}
+
 .page {
   display: flex;
   flex-direction: column;

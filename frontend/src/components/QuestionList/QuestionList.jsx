@@ -14,7 +14,7 @@ export function QuestionRow({ question, showScore = false }) {
                 <div className={styles.text}>
                     <div className={styles.titleRow}>
                         <h3 className={styles.title}>{title}</h3>
-                        {isMine && <span className="badge badge-orange">Yours</span>}
+                        {isMine && <span className={`${styles.badge} ${styles.badgeOrange}`}>Yours</span>}
                         {showScore && typeof score === 'number' && (
                             <span className={styles.score} title="Cosine similarity">
                                 {Math.round(score * 100)}% match
@@ -52,12 +52,12 @@ export function QuestionListSkeleton({ rows = 5 }) {
             {Array.from({ length: rows }, (_, i) => (
                 <li key={i} className={styles.row}>
                     <div className={styles.link}>
-                        <div className="skeleton" style={{ width: 44, height: 44, borderRadius: '50%', flex: 'none' }} />
+                        <div className={styles.skeleton} style={{ width: 44, height: 44, borderRadius: '50%', flex: 'none' }} />
                         <div className={styles.text}>
-                            <div className="skeleton" style={{ height: 16, width: '55%', marginBottom: 12 }} />
-                            <div className="skeleton" style={{ height: 12, width: '95%', marginBottom: 8 }} />
-                            <div className="skeleton" style={{ height: 12, width: '80%', marginBottom: 14 }} />
-                            <div className="skeleton" style={{ height: 10, width: 160 }} />
+                            <div className={styles.skeleton} style={{ height: 16, width: '55%', marginBottom: 12 }} />
+                            <div className={styles.skeleton} style={{ height: 12, width: '95%', marginBottom: 8 }} />
+                            <div className={styles.skeleton} style={{ height: 12, width: '80%', marginBottom: 14 }} />
+                            <div className={styles.skeleton} style={{ height: 10, width: 160 }} />
                         </div>
                     </div>
                 </li>
