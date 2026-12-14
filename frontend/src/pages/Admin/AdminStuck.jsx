@@ -1,38 +1,31 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Sparkles, PartyPopper } from 'lucide-react';
+import { Clock, PartyPopper } from 'lucide-react';
 import { useAsync } from '../../lib/useAsync.js';
 import { getErrorMessage } from '../../lib/errors.js';
 import { formatWaiting } from '../../lib/format.js';
-import { fetchStuck, postDraftAsAnswer, dismissStuck, setStuckDetector } from '../../services/admin/admin.service.js';
-import { AdminError } from './AdminUi.jsx';
+import { fetchStuck, dismissStuck, setStuckDetector } from '../../services/admin/admin.service.js';
+import { AdminError, Pager } from './AdminUi.jsx';
 import s from './AdminStuck.module.css';
 
-/** One stuck question: AI draft (if any), edit it, post it as a real answer, or dismiss. */
+/**
+ * One question the AI could not answer yet (it retries every minute).
+ * Every other question already has an AI answer, so admins don't post answers here.
+ */
 function StuckCard({ question, onDone }) {
-    const [editing, setEditing] = useState(!question.draft); // no draft → write an answer directly
-    const [text, setText] = useState(question.draft ?? '');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
-    const run = async (action, message) => {
+    const dismiss = async () => {
         setBusy(true);
         setError('');
         try {
-            await action();
-            onDone(question.id, message);
+            await dismissStuck(question.id);
+            onDone(question.id, `“${question.title}” was dismissed.`);
         } catch (err) {
             setError(getErrorMessage(err));
             setBusy(false);
         }
-    };
-
-    const post = () => {
-        if (text.trim().length < 20) {
-            setError('The answer must be at least 20 characters.');
-            return;
-        }
-        run(() => postDraftAsAnswer(question.id, text), `Answer posted on “${question.title}”.`);
     };
 
     return (
@@ -49,47 +42,15 @@ function StuckCard({ question, onDone }) {
                 </span>
             </div>
 
-            {question.draft && !editing && (
-                <div className={s.draft}>
-                    <div className={s.draftHead}>
-                        <span>AI draft answer</span>
-                        <span className={s.draftTag}>
-                            <Sparkles size={11} /> AI-generated
-                        </span>
-                    </div>
-                    {text}
-                </div>
-            )}
-
-            {editing && (
-                <textarea
-                    className={s.textarea}
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder="Write an answer for this student…"
-                    aria-label={`Answer for ${question.title}`}
-                />
-            )}
-
-            {!question.draft && !editing && <p className={s.rowMeta}>No AI draft yet.</p>}
+            <p className={s.rowMeta}>The AI could not answer this yet. It tries again every minute.</p>
             {error && <p className={s.fieldError}>{error}</p>}
 
             <div className={s.actionsRow}>
-                <button type="button" className={`${s.btn} ${s.btnPrimary} ${s.btnSm}`} onClick={post} disabled={busy}>
-                    {busy ? 'Working…' : 'Post as answer'}
-                </button>
-                {question.draft && (
-                    <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnOutline}`} onClick={() => setEditing((v) => !v)} disabled={busy}>
-                        {editing ? 'Preview' : 'Edit draft'}
-                    </button>
-                )}
-                <button
-                    type="button"
-                    className={s.btnText}
-                    onClick={() => run(() => dismissStuck(question.id), `“${question.title}” was dismissed.`)}
-                    disabled={busy}
-                >
-                    Dismiss
+                <Link to={`/questions/${question.id}`} className={`${s.btn} ${s.btnSm} ${s.btnOutline}`}>
+                    Open question
+                </Link>
+                <button type="button" className={s.btnText} onClick={dismiss} disabled={busy}>
+                    {busy ? 'Working…' : 'Dismiss'}
                 </button>
             </div>
         </article>
@@ -97,14 +58,21 @@ function StuckCard({ question, onDone }) {
 }
 
 export default function AdminStuck() {
-    const req = useAsync(fetchStuck, 'admin-stuck');
+    const [page, setPage] = useState(1);
+    const req = useAsync(() => fetchStuck({ page }), `admin-stuck|${page}`);
     const [notice, setNotice] = useState('');
     const [switching, setSwitching] = useState(false);
     const [switchError, setSwitchError] = useState('');
 
     const removeFromList = (id, message) => {
-        req.setData((prev) => ({ ...prev, questions: prev.questions.filter((q) => q.id !== id) }));
+        req.setData((prev) => ({
+            ...prev,
+            total: prev.total - 1,
+            questions: prev.questions.filter((q) => q.id !== id),
+        }));
         setNotice(message);
+        // dismissed the last one on this page → show the page before it
+        if (req.data.questions.length === 1 && page > 1) setPage(page - 1);
     };
 
     const toggleDetector = async () => {
@@ -131,8 +99,8 @@ export default function AdminStuck() {
         <div className={s.page}>
             <div className={`${s.card} ${s.infoBar}`}>
                 <span>
-                    Questions with no answer after {data?.stuckAfterMinutes ?? '…'} minutes. Mentors get a Telegram alert
-                    and an AI draft is prepared.
+                    The AI answers every question within 2 minutes. Only questions it could not answer yet are listed
+                    here, and mentors get a Telegram alert after {data?.stuckAfterMinutes ?? '…'} minutes.
                 </span>
                 {data && (
                     <span className={s.infoRight}>
@@ -160,21 +128,25 @@ export default function AdminStuck() {
                 Array.from({ length: 2 }, (_, i) => (
                     <div key={i} className={`${s.card} ${s.stuckCard}`} aria-hidden>
                         <span className={s.skeleton} style={{ width: '55%' }} />
-                        <span className={s.skeleton} style={{ width: '100%', height: 70, marginTop: 14 }} />
+                        <span className={s.skeleton} style={{ width: '40%', marginTop: 14 }} />
                     </div>
                 ))}
 
-            {data && data.questions.length === 0 && (
+            {data && data.total === 0 && (
                 <div className={`${s.card} ${s.empty}`}>
                     <PartyPopper size={36} />
                     <h3>No stuck questions</h3>
-                    <p>Every question older than {data.stuckAfterMinutes} minutes has an answer or was dismissed.</p>
+                    <p>Every question has been answered by the AI or by the community.</p>
                 </div>
             )}
 
             {data?.questions.map((q) => (
                 <StuckCard key={q.id} question={q} onDone={removeFromList} />
             ))}
+
+            {data && (
+                <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} label="questions" />
+            )}
         </div>
     );
 }

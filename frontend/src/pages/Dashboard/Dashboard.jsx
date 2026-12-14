@@ -27,10 +27,10 @@ export default function Dashboard() {
     const mode = params.get('mode') === 'ai' ? 'ai' : 'keyword';
     const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
 
-    // forum-wide numbers for the cards (not just the visible page)
+
     const statsReq = useAsync(fetchQuestionStats, 'stats');
 
-    // AI search needs at least 5 characters (backend rule)
+
     const isAi = Boolean(search) && mode === 'ai';
     const tooShortForAi = isAi && search.length < 5;
 
@@ -62,7 +62,6 @@ export default function Dashboard() {
         return [
             { label: 'Questions', value: s?.questions },
             { label: 'Replies', value: s?.replies },
-            { label: 'Unanswered', value: s?.unanswered },
             { label: 'Yours', value: s?.mine },
         ];
     }, [statsReq.data]);

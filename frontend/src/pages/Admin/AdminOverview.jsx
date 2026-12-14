@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { Users, MessageCircle, CheckCircle2, Clock, Sparkles } from 'lucide-react';
+import { Users, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../contexts/useAuth.js';
 import { useAsync } from '../../lib/useAsync.js';
-import { timeAgo, formatWaiting } from '../../lib/format.js';
+import { timeAgo } from '../../lib/format.js';
 import { fetchOverview } from '../../services/admin/admin.service.js';
 import Avatar from '../../components/Avatar/Avatar.jsx';
 import { AdminError } from './AdminUi.jsx';
@@ -25,7 +25,6 @@ export default function AdminOverview() {
               { label: 'Total users', icon: Users, value: data.stats.users, delta: `+${data.stats.usersThisWeek} this week` },
               { label: 'Questions', icon: MessageCircle, value: data.stats.questions, delta: `+${data.stats.questionsThisWeek} this week` },
               { label: 'Answers', icon: CheckCircle2, value: data.stats.answers, delta: `+${data.stats.answersThisWeek} this week` },
-              { label: 'Unanswered', icon: Clock, value: data.stats.unanswered, delta: `+${data.stats.unansweredToday} today`, warn: true },
           ]
         : [];
     const maxDay = data ? Math.max(1, ...data.activity.map((d) => d.count)) : 1;
@@ -43,14 +42,14 @@ export default function AdminOverview() {
             {req.status === 'error' && <AdminError title="Could not load the overview" error={req.error} onRetry={req.reload} />}
 
             <div className={s.stats}>
-                {(req.status === 'loading' ? Array.from({ length: 4 }) : stats).map((st, i) => (
+                {(req.status === 'loading' ? Array.from({ length: 3 }) : stats).map((st, i) => (
                     <div key={st?.label ?? i} className={`${s.card} ${s.stat}`}>
                         {st ? (
                             <>
                                 <div className={s.statTop}>
                                     {st.label} <st.icon size={15} />
                                 </div>
-                                <span className={`${s.statDelta} ${st.warn ? s.statDeltaWarn : ''}`}>{st.delta}</span>
+                                <span className={s.statDelta}>{st.delta}</span>
                                 <p className={s.statValue}>{st.value.toLocaleString()}</p>
                             </>
                         ) : (
@@ -62,60 +61,6 @@ export default function AdminOverview() {
                     </div>
                 ))}
             </div>
-
-            <section className={s.card}>
-                <div className={s.cardHeader}>
-                    <h3 className={s.cardTitle}>
-                        Needs attention
-                        {data && (
-                            <span className={s.waiting}>
-                                {data.stats.unanswered} unanswered · newest {data.needsAttention.length} shown
-                            </span>
-                        )}
-                    </h3>
-                    <Link to="/admin/stuck" className={s.link}>
-                        View all stuck questions →
-                    </Link>
-                </div>
-                {req.status === 'loading' && (
-                    <div className={s.cardPad}>
-                        <span className={s.skeleton} style={{ width: '60%' }} />
-                    </div>
-                )}
-                {data && data.needsAttention.length === 0 && (
-                    <div className={s.empty}>
-                        <h3>All caught up 🎉</h3>
-                        <p>Every question older than {data.stuckAfterMinutes} minutes has an answer.</p>
-                    </div>
-                )}
-                {data && data.needsAttention.length > 0 && (
-                    <ul className={s.list}>
-                        {data.needsAttention.map((q) => (
-                            <li key={q.id} className={s.row}>
-                                <div className={s.rowMain}>
-                                    <Link to={`/questions/${q.id}`} className={s.rowTitle}>
-                                        {q.title}
-                                    </Link>
-                                    <p className={s.rowMeta}>
-                                        Asked by {q.author} ·{' '}
-                                        <span className={s.waiting}>
-                                            <Clock size={11} /> waiting {formatWaiting(q.waitingMinutes)}
-                                        </span>
-                                    </p>
-                                </div>
-                                <div className={s.rowActions}>
-                                    <Link to={`/questions/${q.id}`} className={`${s.btn} ${s.btnSm} ${s.btnOutline}`}>
-                                        View
-                                    </Link>
-                                    <Link to="/admin/stuck" className={`${s.btn} ${s.btnSm} ${s.btnAi}`}>
-                                        <Sparkles size={13} /> {q.draft ? 'AI draft' : 'Answer'}
-                                    </Link>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </section>
 
             <div className={s.twoCol}>
                 <section className={s.card}>

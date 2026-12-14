@@ -3,7 +3,7 @@ import { db } from './db/config.js';
 import { mainRouter } from './src/api/routes.js';
 import { errorHandler } from './src/middleware/error-handler.js';
 import { startTelegramPolling } from './src/api/telegram/telegram.poller.js';
-import { startStuckDetector } from './src/api/questions/service/stuckDetector.service.js';
+import { startStuckDetector, startAiAnswerCatchUp } from './src/api/questions/service/stuckDetector.service.js';
 import { captureTaggedLogs } from './src/utils/activity-log.js';
 import cors from 'cors';
 
@@ -55,6 +55,7 @@ const startServer = async () => {
       console.log(`Server running on port http://localhost:${port}`);
       startTelegramPolling();
       startStuckDetector();
+      startAiAnswerCatchUp();
     });
   } catch (error) {
     console.error(

@@ -45,6 +45,8 @@ function findStuckQuestions() {
         AND q.created_at <= NOW() - INTERVAL ${STUCK_AFTER_MINUTES} MINUTE
         AND q.created_at >= NOW() - INTERVAL ${MAX_AGE_HOURS} HOUR
         AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)
+        -- already answered by the AI → not stuck, no mentor alert
+        AND NOT EXISTS (SELECT 1 FROM ai_draft_answers d WHERE d.question_id = q.question_id)
       ORDER BY q.created_at ASC
       LIMIT ${BATCH_SIZE}`,
         [],
@@ -176,6 +178,55 @@ export async function runStuckCheck() {
     }
 }
 
+
+/* ------------------------------------------------------------------ */
+/* "Every question gets an answer within 2 minutes"                   */
+/* ------------------------------------------------------------------ */
+
+// The AI normally answers ~10 s after a question is posted. If that failed
+// (AI busy/down), this catch-up gives it another try once the question has
+// waited 2 minutes. It also slowly answers older questions that never got
+// any answer (3 per minute, oldest first).
+export const AI_ANSWER_WITHIN_MINUTES = 2;
+const CATCH_UP_BATCH = 3;
+let catchingUp = false;
+
+export async function answerWaitingQuestions() {
+    if (catchingUp || process.env.AI_AUTO_ANSWER_ENABLED === "false") return;
+    catchingUp = true;
+    try {
+        const waiting = await safeExecute(
+            `SELECT q.question_id, q.title, q.content
+               FROM questions q
+              WHERE q.created_at <= NOW() - INTERVAL ${AI_ANSWER_WITHIN_MINUTES} MINUTE
+                AND NOT EXISTS (SELECT 1 FROM ai_draft_answers d WHERE d.question_id = q.question_id)
+                AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)
+              ORDER BY q.created_at ASC
+              LIMIT ${CATCH_UP_BATCH}`,
+            [],
+        );
+        for (const q of waiting) {
+            try {
+                await createDraft(q);
+                console.log("[AI answer] caught up on question", q.question_id);
+            } catch (err) {
+                console.error("[AI answer] catch-up failed for question", q.question_id, err.message);
+            }
+        }
+    } catch (err) {
+        console.error("[AI answer] catch-up check failed:", err.message);
+    } finally {
+        catchingUp = false;
+    }
+}
+
+/** Runs answerWaitingQuestions every minute (on unless AI_AUTO_ANSWER_ENABLED=false). */
+export function startAiAnswerCatchUp() {
+    if (process.env.AI_AUTO_ANSWER_ENABLED === "false") return;
+    setTimeout(answerWaitingQuestions, 20_000);
+    setInterval(answerWaitingQuestions, 60_000).unref();
+    console.log(`[AI answer] Every question gets an AI answer within ${AI_ANSWER_WITHIN_MINUTES} min`);
+}
 
 export function startStuckDetector() {
     if (process.env.STUCK_DETECTOR_ENABLED === "false") return;

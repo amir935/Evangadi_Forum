@@ -16,10 +16,8 @@ export const fetchUsers = async ({ search = '', filter = 'all', page = 1 } = {})
 export const setMentor = async (userId, isMentor) =>
     data(await api.patch(`/admin/users/${userId}/mentor`, { isMentor }));
 
-export const fetchStuck = async () => data(await api.get('/admin/stuck'));
-
-export const postDraftAsAnswer = async (questionHash, content) =>
-    data(await api.post(`/admin/stuck/${questionHash}/answer`, { content }));
+export const fetchStuck = async ({ page = 1 } = {}) =>
+    data(await api.get('/admin/stuck', { params: { page } }));
 
 export const dismissStuck = async (questionHash) =>
     data(await api.post(`/admin/stuck/${questionHash}/dismiss`));

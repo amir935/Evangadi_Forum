@@ -20,17 +20,7 @@ export const setMentorValidation = [
   validationErrorHandler,
 ];
 
-export const postDraftValidation = [
-  questionHashRule,
-  body("content")
-    .isString()
-    .withMessage("Answer text is required")
-    .bail()
-    .trim()
-    .isLength({ min: 20, max: 10000 })
-    .withMessage("Answer must be between 20 and 10000 characters"),
-  validationErrorHandler,
-];
+export const pageValidation = [pageRule, validationErrorHandler];
 
 export const questionHashValidation = [questionHashRule, validationErrorHandler];
 

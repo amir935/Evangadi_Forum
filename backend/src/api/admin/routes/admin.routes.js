@@ -12,8 +12,7 @@ router.get("/overview", c.overviewController);
 router.get("/users", v.listUsersValidation, c.listUsersController);
 router.patch("/users/:userId/mentor", v.setMentorValidation, c.setMentorController);
 
-router.get("/stuck", c.listStuckController);
-router.post("/stuck/:questionHash/answer", v.postDraftValidation, c.postDraftController);
+router.get("/stuck", v.pageValidation, c.listStuckController);
 router.post("/stuck/:questionHash/dismiss", v.questionHashValidation, c.dismissStuckController);
 router.patch("/settings/stuck-detector", v.stuckDetectorValidation, c.stuckDetectorController);
 

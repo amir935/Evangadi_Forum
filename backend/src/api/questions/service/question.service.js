@@ -18,7 +18,9 @@ export const RECOMMEND_THRESHOLD =
 const QUESTION_SELECT = `
     SELECT q.question_id, q.question_hash, q.user_id, q.title, q.content, q.created_at, q.updated_at,
            u.first_name, u.last_name,
-           (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id) AS answer_count
+           -- the AI answer counts too, so an AI-answered question never shows "0 replies"
+           (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.question_id)
+             + (SELECT COUNT(*) FROM ai_draft_answers d WHERE d.question_id = q.question_id) AS answer_count
     FROM questions q
     JOIN users u ON u.user_id = q.user_id`;
 
@@ -216,16 +218,13 @@ async function questionStatsService({ userId }) {
   const [row] = await safeExecute(
     `SELECT
        (SELECT COUNT(*) FROM questions) AS questions,
-       (SELECT COUNT(*) FROM answers) AS replies,
-       (SELECT COUNT(*) FROM questions q
-          WHERE NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)) AS unanswered,
+       (SELECT COUNT(*) FROM answers) + (SELECT COUNT(*) FROM ai_draft_answers) AS replies,
        (SELECT COUNT(*) FROM questions WHERE user_id = ?) AS mine`,
     [userId],
   );
   return {
     questions: Number(row.questions),
     replies: Number(row.replies),
-    unanswered: Number(row.unanswered),
     mine: Number(row.mine),
   };
 }
@@ -263,7 +262,7 @@ async function getSingleQuestionService({ questionHash, currentUserId }) {
     title: q.title,
     content: q.content,
     body: q.content,
-    answerCount: answerRows.length,
+    answerCount: answerRows.length + (draftRows.length ? 1 : 0), // + the AI answer
     createdAt: q.created_at,
     updatedAt: q.updated_at,
     isMine: q.user_id === currentUserId,

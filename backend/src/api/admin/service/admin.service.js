@@ -1,6 +1,5 @@
 import { safeExecute } from "../../../../db/config.js";
 import { NotFoundError } from "../../../utils/errors/index.js";
-import { notifyNewAnswer } from "../../telegram/service/telegram.service.js";
 import {
   STUCK_AFTER_MINUTES,
   isStuckDetectorEnabled,
@@ -25,16 +24,9 @@ export async function getOverviewService() {
        (SELECT COUNT(*) FROM questions) AS questions,
        (SELECT COUNT(*) FROM questions WHERE created_at >= NOW() - INTERVAL 7 DAY) AS questionsThisWeek,
        (SELECT COUNT(*) FROM answers) AS answers,
-       (SELECT COUNT(*) FROM answers WHERE created_at >= NOW() - INTERVAL 7 DAY) AS answersThisWeek,
-       (SELECT COUNT(*) FROM questions q
-          WHERE NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)) AS unanswered,
-       (SELECT COUNT(*) FROM questions q
-          WHERE q.created_at >= CURDATE()
-            AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)) AS unansweredToday`,
+       (SELECT COUNT(*) FROM answers WHERE created_at >= NOW() - INTERVAL 7 DAY) AS answersThisWeek`,
     [],
   );
-
-  const needsAttention = await listStuckRows(5);
 
   const perDay = await safeExecute(
     `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS day, COUNT(*) AS count
@@ -60,8 +52,6 @@ export async function getOverviewService() {
 
   return {
     stats: Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])),
-    stuckAfterMinutes: STUCK_AFTER_MINUTES,
-    needsAttention,
     activity,
     recentSignups: recentSignups.map((u) => ({
       id: u.user_id,
@@ -144,67 +134,46 @@ export async function setMentorService({ userId, isMentor }) {
 /* ------------------------------------------------------------------ */
 
 // Unanswered, not dismissed, and older than the "stuck" threshold
-async function listStuckRows(limit) {
-  const rows = await safeExecute(
-    `SELECT q.question_id, q.question_hash, q.title, q.created_at,
-            TIMESTAMPDIFF(MINUTE, q.created_at, NOW()) AS waiting_minutes,
-            u.first_name, u.last_name,
-            d.content AS draft
-       FROM questions q
-       JOIN users u ON u.user_id = q.user_id
-       LEFT JOIN ai_draft_answers d ON d.question_id = q.question_id
+// Not dismissed, no answer at all (not even from the AI), older than the "stuck" threshold
+const STUCK_WHERE = `
       WHERE q.stuck_dismissed_at IS NULL
         AND q.created_at <= NOW() - INTERVAL ${STUCK_AFTER_MINUTES} MINUTE
         AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)
-      ORDER BY q.created_at DESC
-      LIMIT ${limit}`,
-    [],
-  );
-  return rows.map((r) => ({
-    id: r.question_hash,
-    title: r.title,
-    author: `${r.first_name} ${r.last_name}`,
-    createdAt: r.created_at,
-    waitingMinutes: Number(r.waiting_minutes),
-    draft: r.draft ?? null,
-  }));
-}
+        AND NOT EXISTS (SELECT 1 FROM ai_draft_answers d WHERE d.question_id = q.question_id)`;
 
-export async function listStuckService() {
+export async function listStuckService({ page }) {
   const [{ mentors }] = await safeExecute(
     "SELECT COUNT(*) AS mentors FROM users WHERE is_mentor = 1 AND telegram_chat_id IS NOT NULL",
+    [],
+  );
+  const current = toPage(page);
+  const [{ total }] = await safeExecute(`SELECT COUNT(*) AS total FROM questions q ${STUCK_WHERE}`, []);
+  const rows = await safeExecute(
+    `SELECT q.question_hash, q.title, q.created_at,
+            TIMESTAMPDIFF(MINUTE, q.created_at, NOW()) AS waiting_minutes,
+            u.first_name, u.last_name
+       FROM questions q
+       JOIN users u ON u.user_id = q.user_id
+     ${STUCK_WHERE}
+      ORDER BY q.created_at DESC
+      LIMIT ${PAGE_SIZE} OFFSET ${(current - 1) * PAGE_SIZE}`,
     [],
   );
   return {
     detectorEnabled: await isStuckDetectorEnabled(),
     stuckAfterMinutes: STUCK_AFTER_MINUTES,
     mentorsReachable: Number(mentors),
-    questions: await listStuckRows(50),
+    questions: rows.map((r) => ({
+      id: r.question_hash,
+      title: r.title,
+      author: `${r.first_name} ${r.last_name}`,
+      createdAt: r.created_at,
+      waitingMinutes: Number(r.waiting_minutes),
+    })),
+    total: Number(total),
+    page: current,
+    pageSize: PAGE_SIZE,
   };
-}
-
-export async function postDraftAnswerService({ questionHash, content, admin }) {
-  const rows = await safeExecute(
-    "SELECT question_id FROM questions WHERE question_hash = ?",
-    [questionHash],
-  );
-  if (!rows.length) throw new NotFoundError("Question not found");
-  const questionId = rows[0].question_id;
-
-  const result = await safeExecute(
-    "INSERT INTO answers (question_id, user_id, content) VALUES (?, ?, ?)",
-    [questionId, admin.id, content.trim()],
-  );
-  // the draft has become a real answer
-  await safeExecute("DELETE FROM ai_draft_answers WHERE question_id = ?", [questionId]);
-
-  notifyNewAnswer({
-    questionId,
-    answererName: `${admin.firstName} ${admin.lastName}`,
-    answerContent: content.trim(),
-  }).catch((err) => console.warn("[Admin] answer notification failed:", err.message));
-
-  return { answerId: result.insertId };
 }
 
 export async function dismissStuckService({ questionHash }) {

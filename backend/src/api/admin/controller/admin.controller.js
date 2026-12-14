@@ -27,15 +27,7 @@ export const setMentorController = handle((req) =>
   admin.setMentorService({ userId: Number(req.params.userId), isMentor: req.body.isMentor }),
 );
 
-export const listStuckController = handle(() => admin.listStuckService());
-
-export const postDraftController = handle((req) =>
-  admin.postDraftAnswerService({
-    questionHash: req.params.questionHash,
-    content: req.body.content,
-    admin: req.user,
-  }),
-);
+export const listStuckController = handle((req) => admin.listStuckService({ page: req.query.page }));
 
 export const dismissStuckController = handle((req) =>
   admin.dismissStuckService({ questionHash: req.params.questionHash }),
