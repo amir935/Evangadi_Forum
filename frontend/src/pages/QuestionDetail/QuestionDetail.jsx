@@ -29,10 +29,10 @@ import {
 import { formatDate } from "../../lib/format.js";
 import styles from "./QuestionDetail.module.css";
 
-// The AI answers every question in the background. When a question has no
-// answer yet (just posted, or the AI was busy), opening it asks the AI again,
-// and the page keeps checking for up to 2 minutes until the answer appears.
-const AI_WAIT_MS = 2 * 60 * 1000;
+// If nobody from the community answers within 2 minutes, the AI posts a first
+// answer. While a question has no answer at all, the page keeps checking (up to
+// 4 minutes: the 2-minute wait + time for the AI to write) and shows it.
+const AI_WAIT_MS = 4 * 60 * 1000;
 const AI_POLL_MS = 4000;
 
 export default function QuestionDetail() {
@@ -124,7 +124,7 @@ export default function QuestionDetail() {
   useEffect(() => {
     if (!aiPending || !question) return undefined;
 
-    const stopAt = Date.now() + AI_WAIT_MS; // wait up to 2 min from now
+    const stopAt = Date.now() + AI_WAIT_MS; // keep checking up to 4 min from now
     const timer = setInterval(async () => {
       if (Date.now() > stopAt) {
         setAiPending(false); // give up quietly; the stuck detector retries later
@@ -233,6 +233,7 @@ export default function QuestionDetail() {
     try {
       const newAnswer = await postAnswer(question.id, text);
       setAnswers((prev) => [...prev, newAnswer]);
+      setAiPending(false); // a person answered → the AI won't, so stop waiting
       setQuestion((prev) => ({
         ...prev,
         answerCount: (prev.answerCount || 0) + 1,
@@ -537,8 +538,8 @@ export default function QuestionDetail() {
                 <strong>AI answer</strong>
               </header>
               <p className={styles.aiDraftNote}>
-                The AI is writing a first answer to this question… it usually
-                takes a few seconds.
+                No answer yet. If nobody from the community answers within 2
+                minutes, the AI will post a first answer here.
               </p>
             </article>
           )}
@@ -551,7 +552,7 @@ export default function QuestionDetail() {
                 <span className={styles.aiDraftBadge}>Not reviewed by a mentor</span>
               </header>
               <p className={styles.aiDraftNote}>
-                Written automatically by AI as soon as the question was posted. It
+                Written automatically by AI because nobody answered within 2 minutes. It
                 may be wrong, so check it before relying on it.
               </p>
               <div className={styles.aiDraftBody}>

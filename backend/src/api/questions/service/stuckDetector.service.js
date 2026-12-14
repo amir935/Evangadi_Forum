@@ -7,6 +7,9 @@ import { sendTelegramMessage } from "../../telegram/service/telegram.service.js"
 const int = (value, fallback) => Math.max(1, Math.floor(Number(value) || fallback));
 
 
+// The community gets this long to answer before the AI does
+export const AI_ANSWER_WITHIN_MINUTES = 2;
+
 export const STUCK_AFTER_MINUTES = int(process.env.STUCK_AFTER_MINUTES, 3);
 const CHECK_EVERY_MINUTES = int(process.env.STUCK_CHECK_EVERY_MINUTES, 3);
 
@@ -64,7 +67,7 @@ async function claimQuestion(questionId) {
 
 function buildDraftPrompt(q) {
     return `You are a teaching assistant on Evangadi, a coding bootcamp forum.
-A student just posted this question. Write a short, practical first answer.
+A student posted this question and nobody has answered it yet. Write a short, practical first answer.
 
 Rules:
 - Plain Markdown, under 250 words.
@@ -78,14 +81,23 @@ ${q.content.slice(0, 4000)}`;
 }
 
 
+async function hasHumanAnswer(questionId) {
+    const rows = await safeExecute("SELECT 1 FROM answers WHERE question_id = ? LIMIT 1", [questionId]);
+    return rows.length > 0;
+}
+
+/** Returns false (and saves nothing) when a person answered while the AI was writing. */
 async function createDraft(q) {
     const text = (await generateText(buildDraftPrompt(q))).trim();
     if (!text) throw new Error("AI returned an empty draft");
+    // The community answered while the AI was writing → keep their answer only
+    if (await hasHumanAnswer(q.question_id)) return false;
     await safeExecute(
         `INSERT INTO ai_draft_answers (question_id, content) VALUES (?, ?)
      ON DUPLICATE KEY UPDATE content = VALUES(content), created_at = CURRENT_TIMESTAMP`,
         [q.question_id, text],
     );
+    return true;
 }
 
 async function hasDraft(questionId) {
@@ -117,9 +129,9 @@ async function writeAiAnswer(q) {
     if (inFlight.has(q.question_id)) return false;
     inFlight.add(q.question_id);
     try {
-        await createDraft(q);
+        const saved = await createDraft(q);
         retryAfter.delete(q.question_id);
-        return true;
+        return saved;
     } catch (err) {
         noteFailure(q.question_id);
         console.error("[AI answer] failed for question", q.question_id, err.message);
@@ -130,11 +142,12 @@ async function writeAiAnswer(q) {
 }
 
 /**
- * Write the AI answer for a question right away (called after a question is
- * posted or edited), so students don't wait for the stuck detector.
+ * Writes the AI answer for one question, but only if nobody from the community
+ * has answered it. With refresh = true an existing AI answer is rewritten
+ * (used after the question was edited); otherwise an existing one is kept.
  * Runs in the background: errors are logged, never thrown to the request.
  */
-export async function answerQuestionWithAI(questionId) {
+export async function answerQuestionWithAI(questionId, { refresh = false } = {}) {
     if (process.env.AI_AUTO_ANSWER_ENABLED === "false") return;
     try {
         const rows = await safeExecute(
@@ -142,6 +155,10 @@ export async function answerQuestionWithAI(questionId) {
             [questionId],
         );
         if (!rows.length) return; // deleted meanwhile
+        if (await hasHumanAnswer(questionId)) return; // the community answered → no AI answer
+        const draftExists = await hasDraft(questionId);
+        if (!refresh && draftExists) return; // already answered by the AI
+        if (refresh && !draftExists) return; // nothing to rewrite; the 2-minute rule handles it
         await writeAiAnswer(rows[0]);
     } catch (err) {
         console.error("[AI answer] failed for question", questionId, err.message);
@@ -149,12 +166,25 @@ export async function answerQuestionWithAI(questionId) {
 }
 
 /**
+ * Called right after a question is posted: give the community 2 minutes.
+ * If nobody answered by then, the AI answers. (The every-minute catch-up
+ * below is the backup if the server restarted or was asleep meanwhile.)
+ */
+export function scheduleAiAnswer(questionId) {
+    if (process.env.AI_AUTO_ANSWER_ENABLED === "false") return;
+    setTimeout(() => answerQuestionWithAI(questionId), AI_ANSWER_WITHIN_MINUTES * 60_000).unref();
+}
+
+/**
  * Called when someone opens a question that still has no answer at all.
  * The shared host puts the app to sleep when nobody visits, which pauses the
- * every-minute check; a page visit wakes it, so we try right then.
+ * timers; a page visit wakes it, so we try right then — but only once the
+ * question has waited its 2 minutes for the community.
+ * (ageSeconds comes from MySQL, so the server's and the DB's clocks can't disagree.)
  */
-export function ensureAiAnswer(questionId) {
+export function ensureAiAnswer(questionId, ageSeconds) {
     if (process.env.AI_AUTO_ANSWER_ENABLED === "false") return;
+    if (ageSeconds < AI_ANSWER_WITHIN_MINUTES * 60) return;
     if (inFlight.has(questionId) || !isDue(questionId)) return;
     answerQuestionWithAI(questionId); // background, never awaited
 }
@@ -196,13 +226,12 @@ export async function runStuckCheck() {
         for (const q of questions) {
             if (!(await claimQuestion(q.question_id))) continue;
 
-            // The AI normally answered when the question was posted; only
-            // write one now if that failed (e.g. the AI was down then).
+            // Normally the AI answered after 2 minutes; only write one now if
+            // that failed (e.g. the AI was down then).
             let draftPosted = await hasDraft(q.question_id);
             if (!draftPosted) {
                 try {
-                    await createDraft(q);
-                    draftPosted = true;
+                    draftPosted = await createDraft(q); // false if a person answered meanwhile
                 } catch (err) {
                     console.error("[Stuck] AI draft failed for", q.question_id, err.message);
                 }
@@ -230,7 +259,6 @@ export async function runStuckCheck() {
 // (AI busy/down), this catch-up gives it another try once the question has
 // waited 2 minutes. It also slowly answers older questions that never got
 // any answer (3 per minute, oldest first).
-export const AI_ANSWER_WITHIN_MINUTES = 2;
 const CATCH_UP_BATCH = 3;
 let catchingUp = false;
 

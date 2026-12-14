@@ -9,7 +9,7 @@ import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
 import { embedText } from "../../../rag/service/embedding.service.js";
 import { notifyNewQuestion } from "../../telegram/service/telegram.service.js";
 import { assertAcceptableQuestion } from "./contentCheck.service.js";
-import { answerQuestionWithAI, ensureAiAnswer } from "./stuckDetector.service.js";
+import { answerQuestionWithAI, ensureAiAnswer, scheduleAiAnswer } from "./stuckDetector.service.js";
 
 // Minimum cosine similarity for /similar (0–1). Override with RECOMMEND_THRESHOLD in .env.
 export const RECOMMEND_THRESHOLD =
@@ -71,8 +71,8 @@ async function createQuestionService({ userId, title, body }) {
     ),
   );
 
-  // The AI writes a first answer right away (in the background)
-  answerQuestionWithAI(rows[0].question_id);
+  // If nobody from the community answers within 2 minutes, the AI answers
+  scheduleAiAnswer(rows[0].question_id);
 
   notifyNewQuestion({
     askerId: userId,
@@ -116,8 +116,9 @@ async function updateQuestionService({ questionHash, userId, title, body }) {
     [cleanTitle, cleanBody, question.question_id],
   );
 
-  // The question changed, so the AI answer is rewritten too (background)
-  answerQuestionWithAI(question.question_id);
+  // The question changed: rewrite the AI answer if there is one (and no
+  // person has answered). Without one, the 2-minute rule still applies.
+  answerQuestionWithAI(question.question_id, { refresh: true });
 
   // 4. Refresh the question embedding in the background
   indexQuestion(question.question_id).catch((err) =>
@@ -258,7 +259,11 @@ async function getSingleQuestionService({ questionHash, currentUserId }) {
 
   // Nobody (not even the AI) answered yet → ask the AI now, in the background
   if (draftRows.length === 0 && answerRows.length === 0) {
-    ensureAiAnswer(q.question_id);
+    const [{ age }] = await safeExecute(
+      "SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age FROM questions WHERE question_id = ?",
+      [q.question_id],
+    );
+    ensureAiAnswer(q.question_id, Number(age));
   }
 
   const question = {
