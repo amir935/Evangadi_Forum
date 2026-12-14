@@ -20,7 +20,12 @@ export const setMentorValidation = [
   validationErrorHandler,
 ];
 
-export const pageValidation = [pageRule, validationErrorHandler];
+// ?search=...&page=... (stuck questions, documents)
+export const searchPageValidation = [
+  query("search").optional().isString().trim().isLength({ max: 100 }).withMessage("search is too long"),
+  pageRule,
+  validationErrorHandler,
+];
 
 export const questionHashValidation = [questionHashRule, validationErrorHandler];
 

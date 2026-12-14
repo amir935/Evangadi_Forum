@@ -134,7 +134,6 @@ export async function setMentorService({ userId, isMentor }) {
 /* Stuck questions                                                    */
 /* ------------------------------------------------------------------ */
 
-// Unanswered, not dismissed, and older than the "stuck" threshold
 // Not dismissed, no answer at all (not even from the AI), older than the "stuck" threshold
 const STUCK_WHERE = `
       WHERE q.stuck_dismissed_at IS NULL
@@ -142,25 +141,40 @@ const STUCK_WHERE = `
         AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)
         AND NOT EXISTS (SELECT 1 FROM ai_draft_answers d WHERE d.question_id = q.question_id)`;
 
-export async function listStuckService({ page }) {
+export async function listStuckService({ search, page }) {
   // Opening this page also gives the AI another try on waiting questions
   answerWaitingQuestions();
   const [{ mentors }] = await safeExecute(
     "SELECT COUNT(*) AS mentors FROM users WHERE is_mentor = 1 AND telegram_chat_id IS NOT NULL",
     [],
   );
+
+  // Optional search on the question title or the asker's name
+  let searchSql = "";
+  const params = [];
+  if (search) {
+    searchSql = " AND (q.title LIKE ? OR CONCAT(u.first_name, ' ', u.last_name) LIKE ?)";
+    params.push(`%${search}%`, `%${search}%`);
+  }
+
   const current = toPage(page);
-  const [{ total }] = await safeExecute(`SELECT COUNT(*) AS total FROM questions q ${STUCK_WHERE}`, []);
+  const [{ total }] = await safeExecute(
+    `SELECT COUNT(*) AS total
+       FROM questions q
+       JOIN users u ON u.user_id = q.user_id
+     ${STUCK_WHERE}${searchSql}`,
+    params,
+  );
   const rows = await safeExecute(
     `SELECT q.question_hash, q.title, q.created_at,
             TIMESTAMPDIFF(MINUTE, q.created_at, NOW()) AS waiting_minutes,
             u.first_name, u.last_name
        FROM questions q
        JOIN users u ON u.user_id = q.user_id
-     ${STUCK_WHERE}
+     ${STUCK_WHERE}${searchSql}
       ORDER BY q.created_at DESC
       LIMIT ${PAGE_SIZE} OFFSET ${(current - 1) * PAGE_SIZE}`,
-    [],
+    params,
   );
   return {
     detectorEnabled: await isStuckDetectorEnabled(),
@@ -193,7 +207,20 @@ export async function setStuckDetectorService({ enabled }) {
   return { detectorEnabled: enabled };
 }
 
-export async function listDocumentsService() {
+export async function listDocumentsService({ search, page }) {
+  // Optional search on the file name or the owner's name
+  let whereSql = "";
+  const params = [];
+  if (search) {
+    whereSql = "WHERE d.title LIKE ? OR CONCAT(u.first_name, ' ', u.last_name) LIKE ?";
+    params.push(`%${search}%`, `%${search}%`);
+  }
+
+  const current = toPage(page);
+  const [{ total }] = await safeExecute(
+    `SELECT COUNT(*) AS total FROM documents d JOIN users u ON u.user_id = d.user_id ${whereSql}`,
+    params,
+  );
   const rows = await safeExecute(
     `SELECT d.document_id, d.title, d.status, d.error_message, d.byte_size, d.created_at,
             u.first_name, u.last_name,
@@ -201,20 +228,27 @@ export async function listDocumentsService() {
             (SELECT MAX(c.page_end) FROM document_chunks c WHERE c.document_id = d.document_id) AS pages
        FROM documents d
        JOIN users u ON u.user_id = d.user_id
-      ORDER BY d.created_at DESC, d.document_id DESC`,
-    [],
+     ${whereSql}
+      ORDER BY d.created_at DESC, d.document_id DESC
+      LIMIT ${PAGE_SIZE} OFFSET ${(current - 1) * PAGE_SIZE}`,
+    params,
   );
-  return rows.map((r) => ({
-    id: r.document_id,
-    title: r.title,
-    owner: `${r.first_name} ${r.last_name}`,
-    status: r.status,
-    error: r.error_message,
-    sizeBytes: Number(r.byte_size),
-    chunks: Number(r.chunks),
-    pages: r.pages === null ? null : Number(r.pages),
-    createdAt: r.created_at,
-  }));
+  return {
+    documents: rows.map((r) => ({
+      id: r.document_id,
+      title: r.title,
+      owner: `${r.first_name} ${r.last_name}`,
+      status: r.status,
+      error: r.error_message,
+      sizeBytes: Number(r.byte_size),
+      chunks: Number(r.chunks),
+      pages: r.pages === null ? null : Number(r.pages),
+      createdAt: r.created_at,
+    })),
+    total: Number(total),
+    page: current,
+    pageSize: PAGE_SIZE,
+  };
 }
 
 export async function deleteDocumentAsAdminService({ documentId }) {

@@ -27,7 +27,9 @@ export const setMentorController = handle((req) =>
   admin.setMentorService({ userId: Number(req.params.userId), isMentor: req.body.isMentor }),
 );
 
-export const listStuckController = handle((req) => admin.listStuckService({ page: req.query.page }));
+export const listStuckController = handle((req) =>
+  admin.listStuckService({ search: req.query.search?.trim() || "", page: req.query.page }),
+);
 
 export const dismissStuckController = handle((req) =>
   admin.dismissStuckService({ questionHash: req.params.questionHash }),
@@ -37,7 +39,9 @@ export const stuckDetectorController = handle((req) =>
   admin.setStuckDetectorService({ enabled: req.body.enabled }),
 );
 
-export const listDocumentsController = handle(() => admin.listDocumentsService());
+export const listDocumentsController = handle((req) =>
+  admin.listDocumentsService({ search: req.query.search?.trim() || "", page: req.query.page }),
+);
 
 export const deleteDocumentController = handle((req) =>
   admin.deleteDocumentAsAdminService({ documentId: Number(req.params.documentId) }),

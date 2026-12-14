@@ -12,11 +12,11 @@ router.get("/overview", c.overviewController);
 router.get("/users", v.listUsersValidation, c.listUsersController);
 router.patch("/users/:userId/mentor", v.setMentorValidation, c.setMentorController);
 
-router.get("/stuck", v.pageValidation, c.listStuckController);
+router.get("/stuck", v.searchPageValidation, c.listStuckController);
 router.post("/stuck/:questionHash/dismiss", v.questionHashValidation, c.dismissStuckController);
 router.patch("/settings/stuck-detector", v.stuckDetectorValidation, c.stuckDetectorController);
 
-router.get("/documents", c.listDocumentsController);
+router.get("/documents", v.searchPageValidation, c.listDocumentsController);
 router.delete("/documents/:documentId", v.documentIdValidation, c.deleteDocumentController);
 
 router.get("/health", c.healthController);

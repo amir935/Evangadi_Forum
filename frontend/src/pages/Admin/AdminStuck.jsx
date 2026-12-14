@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, PartyPopper } from 'lucide-react';
+import { Clock, PartyPopper, SearchX } from 'lucide-react';
 import { useAsync } from '../../lib/useAsync.js';
 import { getErrorMessage } from '../../lib/errors.js';
 import { formatWaiting } from '../../lib/format.js';
@@ -58,8 +58,20 @@ function StuckCard({ question, onDone }) {
 }
 
 export default function AdminStuck() {
+    const [searchInput, setSearchInput] = useState('');
+    const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
-    const req = useAsync(() => fetchStuck({ page }), `admin-stuck|${page}`);
+
+    // Wait 400 ms after typing stops before searching (fewer requests), back to page 1
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setSearch(searchInput.trim());
+            setPage(1);
+        }, 400);
+        return () => clearTimeout(timer);
+    }, [searchInput]);
+
+    const req = useAsync(() => fetchStuck({ search, page }), `admin-stuck|${search}|${page}`);
     const [notice, setNotice] = useState('');
     const [switching, setSwitching] = useState(false);
     const [switchError, setSwitchError] = useState('');
@@ -122,6 +134,22 @@ export default function AdminStuck() {
             </div>
 
             {switchError && <p className={s.fieldError}>{switchError}</p>}
+
+            <div className={s.card}>
+                <div className={s.toolbar} style={{ borderBottom: 'none' }}>
+                    <input
+                        className={s.search}
+                        type="search"
+                        placeholder="Search by question title or asker…"
+                        value={searchInput}
+                        onChange={(e) => setSearchInput(e.target.value)}
+                        aria-label="Search stuck questions by title or asker"
+                    />
+                    <span className={s.count}>
+                        {data ? `${data.total} question${data.total === 1 ? '' : 's'}` : '— questions'}
+                    </span>
+                </div>
+            </div>
             {notice && <p className={s.notice}>{notice}</p>}
 
             {req.status === 'loading' &&
@@ -132,7 +160,15 @@ export default function AdminStuck() {
                     </div>
                 ))}
 
-            {data && data.total === 0 && (
+            {data && data.total === 0 && search && (
+                <div className={`${s.card} ${s.empty}`}>
+                    <SearchX size={36} />
+                    <h3>No stuck questions match “{search}”</h3>
+                    <p>Try another word, or clear the search.</p>
+                </div>
+            )}
+
+            {data && data.total === 0 && !search && (
                 <div className={`${s.card} ${s.empty}`}>
                     <PartyPopper size={36} />
                     <h3>No stuck questions</h3>
