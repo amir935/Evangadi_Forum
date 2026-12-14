@@ -45,13 +45,11 @@ export default function Auth() {
   // Error and loading state
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [successMessage, setSuccessMessage] = useState(null);
 
   // Handle form submission for both login and registration
   const handleSubmit = async e => {
     e.preventDefault();
     setError(null);
-    setSuccessMessage(null);
     const normalizedEmail = email.trim().toLowerCase();
     // regex for email validation
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -88,20 +86,16 @@ export default function Auth() {
             otp,
             password: resetPassword,
           });
-          setSuccessMessage(
-            'Your password has been reset. You can now sign in.',
-          );
+          // Password changed: go straight back to Sign In (no message, no waiting).
+          // The e-mail stays filled in, so the user only types the new password.
           setOtpRequested(false);
           setOtp('');
           setResetPassword('');
           setConfirmResetPassword('');
           setShowResetPassword(false);
           setShowConfirmResetPassword(false);
-          setTimeout(() => {
-            setIsForgotPassword(false);
-            setIsLogin(true);
-            setSuccessMessage(null);
-          }, 1500);
+          setIsForgotPassword(false);
+          setIsLogin(true);
         } catch (err) {
           setError(err.message || 'Unable to reset the password.');
         } finally {
@@ -113,8 +107,7 @@ export default function Auth() {
       setLoading(true);
       try {
         await authService.requestPasswordReset(normalizedEmail);
-        setOtpRequested(true);
-        setSuccessMessage('A 4-digit OTP has been sent to your email.');
+        setOtpRequested(true); // shows the OTP field: "Enter the 4-digit OTP from your email…"
       } catch (err) {
         setError(err.message || 'Unable to request a password reset.');
       } finally {
@@ -173,17 +166,12 @@ export default function Auth() {
           email: normalizedEmail,
           password,
         });
-        setSuccessMessage('Registration successful! Please log in.');
-        // Clear form fields
+        // Go straight to the login form (no message, no waiting).
+        // The e-mail stays filled in, so the user only types the password.
         setFirstName('');
         setLastName('');
-        setEmail('');
         setPassword('');
-        // Automatically switch to login form after 1.5 seconds
-        setTimeout(() => {
-          setIsLogin(true);
-          setSuccessMessage(null);
-        }, 1500);
+        setIsLogin(true);
       }
     } catch (err) {
       setError(err.message || 'An unexpected error occurred.');
@@ -195,12 +183,10 @@ export default function Auth() {
   const handleResendOtp = async () => {
     const normalizedEmail = email.trim().toLowerCase();
     setError(null);
-    setSuccessMessage(null);
     setLoading(true);
 
     try {
       await authService.requestPasswordReset(normalizedEmail);
-      setSuccessMessage('A new 4-digit OTP has been sent to your email.');
     } catch (err) {
       setError(err.message || 'Unable to resend the OTP.');
     } finally {
@@ -498,7 +484,6 @@ export default function Auth() {
                           onClick={() => {
                             setIsForgotPassword(true);
                             setError(null);
-                            setSuccessMessage(null);
                             setPassword('');
                             setShowPassword(false);
                             setOtpRequested(false);
@@ -539,10 +524,6 @@ export default function Auth() {
                       </button>
                     </div>
                   </div>
-                )}
-
-                {successMessage && (
-                  <div className={styles.auth__success}>{successMessage}</div>
                 )}
 
                 {error && <div className={styles.auth__error}>{error}</div>}
@@ -595,7 +576,6 @@ export default function Auth() {
                           setResetPassword('');
                           setConfirmResetPassword('');
                           setError(null);
-                          setSuccessMessage(null);
                         }}
                         className={styles.auth__formFooterLink}
                       >

@@ -54,12 +54,11 @@ describe('Auth forgot-password mode', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
 
-    expect(await screen.findByText(/A 4-digit OTP has been sent/))
-      .toBeInTheDocument();
+    // no green "OTP has been sent" message any more: the OTP field appears instead
+    expect(await screen.findByLabelText('4-digit OTP')).toBeInTheDocument();
     expect(authService.requestPasswordReset).toHaveBeenCalledWith(
       'learner@example.com',
     );
-    expect(screen.getByLabelText('4-digit OTP')).toBeInTheDocument();
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText('Confirm new password'),
