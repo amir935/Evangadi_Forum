@@ -160,13 +160,6 @@ export default function Auth() {
       if (isLogin) {
         // Login flow
         await login({ email: normalizedEmail, password });
-        setSuccessMessage('Sign-in successful. Redirecting...');
-        // Clear form fields
-        setEmail('');
-        setPassword('');
-        setShowPassword(false);
-        // Delay redirect to show successful message
-        await new Promise(resolve => setTimeout(resolve, 1000));
 
         // Go back to the page the user tried to open, or the forum home.
         // Admins open the admin console from the sidebar link.
