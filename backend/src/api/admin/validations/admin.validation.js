@@ -14,6 +14,11 @@ export const listUsersValidation = [
   validationErrorHandler,
 ];
 
+export const userIdValidation = [
+  param("userId").isInt({ min: 1 }).withMessage("Invalid user id"),
+  validationErrorHandler,
+];
+
 export const setMentorValidation = [
   param("userId").isInt({ min: 1 }).withMessage("Invalid user id"),
   body("isMentor").isBoolean({ strict: true }).withMessage("isMentor must be true or false"),

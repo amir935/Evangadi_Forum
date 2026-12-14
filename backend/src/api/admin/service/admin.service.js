@@ -1,12 +1,13 @@
+import fs from "node:fs/promises";
 import { safeExecute } from "../../../../db/config.js";
-import { NotFoundError } from "../../../utils/errors/index.js";
+import { BadRequestError, NotFoundError } from "../../../utils/errors/index.js";
 import {
   STUCK_AFTER_MINUTES,
   isStuckDetectorEnabled,
   answerWaitingQuestions,
   setStuckDetectorEnabled,
 } from "../../questions/service/stuckDetector.service.js";
-import { deleteDocumentService } from "../../../rag/service/rag.service.js";
+import { deleteDocumentService, resolveStoragePath } from "../../../rag/service/rag.service.js";
 import {
   getProviderStats,
   getRecentEvents,
@@ -128,6 +129,37 @@ export async function setMentorService({ userId, isMentor }) {
   ]);
   if (result.affectedRows === 0) throw new NotFoundError("User not found");
   return { id: userId, isMentor };
+}
+
+/**
+ * Deletes a user and everything they own. ON DELETE CASCADE in the database removes
+ * their questions (with all answers on them, AI answers and search vectors), their
+ * answers, PDFs + chunks, reset codes and Telegram link codes. Their PDF files on
+ * disk are deleted here.
+ * Safety: you can't delete yourself, and admins can't be deleted (so the forum
+ * always keeps an admin).
+ */
+export async function deleteUserService({ userId, adminId }) {
+  if (userId === adminId) throw new BadRequestError("You cannot delete your own account.");
+
+  const rows = await safeExecute("SELECT user_id, is_admin FROM users WHERE user_id = ?", [userId]);
+  if (!rows.length) throw new NotFoundError("User not found");
+  if (rows[0].is_admin) throw new BadRequestError("Admins can't be deleted.");
+
+  // Read the PDF paths BEFORE the rows disappear
+  const documents = await safeExecute("SELECT storage_path FROM documents WHERE user_id = ?", [userId]);
+
+  await safeExecute("DELETE FROM users WHERE user_id = ?", [userId]);
+
+  // The account is gone; now clean up the files (a missing file is fine)
+  for (const doc of documents) {
+    if (!doc.storage_path) continue;
+    await fs.unlink(resolveStoragePath(doc.storage_path)).catch((err) => {
+      if (err.code !== "ENOENT") console.warn("[Admin] Could not delete file:", err.message);
+    });
+  }
+
+  return { id: userId };
 }
 
 /* ------------------------------------------------------------------ */

@@ -11,6 +11,7 @@ router.get("/overview", c.overviewController);
 
 router.get("/users", v.listUsersValidation, c.listUsersController);
 router.patch("/users/:userId/mentor", v.setMentorValidation, c.setMentorController);
+router.delete("/users/:userId", v.userIdValidation, c.deleteUserController);
 
 router.get("/stuck", v.searchPageValidation, c.listStuckController);
 router.post("/stuck/:questionHash/dismiss", v.questionHashValidation, c.dismissStuckController);

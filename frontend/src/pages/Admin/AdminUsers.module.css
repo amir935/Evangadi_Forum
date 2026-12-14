@@ -86,6 +86,14 @@
   background: #fff;
   border-color: var(--border);
 }
+:is(a, button).btnDangerOutline {
+  color: #dc2626;
+  background: #fff;
+  border-color: #fecaca;
+}
+:is(a, button).btnDangerOutline:hover:not(:disabled) {
+  background: #fef2f2;
+}
 :is(a, button).btnOutline:hover:not(:disabled) {
   background: var(--surface-hover);
 }

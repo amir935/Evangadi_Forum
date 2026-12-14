@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { SearchX } from 'lucide-react';
 import { useAsync } from '../../lib/useAsync.js';
+import { useAuth } from '../../contexts/useAuth.js';
 import { formatDate } from '../../lib/format.js';
 import { getErrorMessage } from '../../lib/errors.js';
-import { fetchUsers, setMentor } from '../../services/admin/admin.service.js';
+import { fetchUsers, setMentor, deleteUser } from '../../services/admin/admin.service.js';
 import Avatar from '../../components/Avatar/Avatar.jsx';
 import { AdminError, Pager, SkeletonRows, StatusPill } from './AdminUi.jsx';
 import s from './AdminUsers.module.css';
@@ -19,7 +20,9 @@ export default function AdminUsers() {
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState('all');
     const [page, setPage] = useState(1);
+    const { user: me } = useAuth();
     const [savingId, setSavingId] = useState(null);
+    const [deletingId, setDeletingId] = useState(null);
     const [actionError, setActionError] = useState('');
 
     // Wait 400 ms after typing stops before searching (fewer requests)
@@ -52,6 +55,35 @@ export default function AdminUsers() {
             setActionError(getErrorMessage(err, 'Could not change the mentor setting.'));
         } finally {
             setSavingId(null);
+        }
+    };
+
+    const removeUser = async (u) => {
+        const name = `${u.firstName} ${u.lastName}`;
+        const ok = window.confirm(
+            `Delete ${name} (${u.email})?
+
+` +
+                `Their ${u.questions} question(s), ${u.answers} answer(s) and their PDFs are deleted too. ` +
+                'This cannot be undone.',
+        );
+        if (!ok) return;
+
+        setDeletingId(u.id);
+        setActionError('');
+        try {
+            await deleteUser(u.id);
+            req.setData((prev) => ({
+                ...prev,
+                total: prev.total - 1,
+                users: prev.users.filter((x) => x.id !== u.id),
+            }));
+            // deleted the last one on this page -> show the page before it
+            if (users.length === 1 && page > 1) setPage(page - 1);
+        } catch (err) {
+            setActionError(getErrorMessage(err, 'Could not delete the user.'));
+        } finally {
+            setDeletingId(null);
         }
     };
 
@@ -117,11 +149,12 @@ export default function AdminUsers() {
                                     <th className={s.num}>Answers</th>
                                     <th>Mentor</th>
                                     <th>Telegram</th>
+                                    <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {req.status === 'loading' ? (
-                                    <SkeletonRows rows={6} cols={7} />
+                                    <SkeletonRows rows={6} cols={8} />
                                 ) : (
                                     users.map((u) => (
                                         <tr key={u.id}>
@@ -153,6 +186,22 @@ export default function AdminUsers() {
                                                 <StatusPill status={u.telegramConnected ? 'online' : 'not_set'}>
                                                     {u.telegramConnected ? 'Connected' : 'Not connected'}
                                                 </StatusPill>
+                                            </td>
+                                            <td>
+                                                {/* admins (and you) can't be deleted: the server refuses it too */}
+                                                {u.isAdmin || u.id === me?.id ? (
+                                                    <span className={s.muted}>—</span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        className={`${s.btn} ${s.btnSm} ${s.btnDangerOutline}`}
+                                                        onClick={() => removeUser(u)}
+                                                        disabled={deletingId === u.id}
+                                                        aria-label={`Delete ${u.firstName} ${u.lastName}`}
+                                                    >
+                                                        {deletingId === u.id ? 'Deleting…' : 'Delete'}
+                                                    </button>
+                                                )}
                                             </td>
                                         </tr>
                                     ))

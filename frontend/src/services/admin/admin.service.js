@@ -16,6 +16,8 @@ export const fetchUsers = async ({ search = '', filter = 'all', page = 1 } = {})
 export const setMentor = async (userId, isMentor) =>
     data(await api.patch(`/admin/users/${userId}/mentor`, { isMentor }));
 
+export const deleteUser = async (userId) => data(await api.delete(`/admin/users/${userId}`));
+
 export const fetchStuck = async ({ search = '', page = 1 } = {}) =>
     data(await api.get('/admin/stuck', { params: { search: search || undefined, page } }));
 

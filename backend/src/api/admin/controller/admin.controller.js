@@ -27,6 +27,10 @@ export const setMentorController = handle((req) =>
   admin.setMentorService({ userId: Number(req.params.userId), isMentor: req.body.isMentor }),
 );
 
+export const deleteUserController = handle((req) =>
+  admin.deleteUserService({ userId: Number(req.params.userId), adminId: req.user.id }),
+);
+
 export const listStuckController = handle((req) =>
   admin.listStuckService({ search: req.query.search?.trim() || "", page: req.query.page }),
 );
