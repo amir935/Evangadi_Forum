@@ -29,13 +29,11 @@ import {
 import { formatDate } from "../../lib/format.js";
 import styles from "./QuestionDetail.module.css";
 
-// The AI answers a new question in the background right after it is posted.
-// For questions younger than this we keep checking until its answer appears.
+// The AI answers every question in the background. When a question has no
+// answer yet (just posted, or the AI was busy), opening it asks the AI again,
+// and the page keeps checking for up to 2 minutes until the answer appears.
 const AI_WAIT_MS = 2 * 60 * 1000;
 const AI_POLL_MS = 4000;
-
-const isRecent = (createdAt) =>
-  Date.now() - new Date(createdAt).getTime() < AI_WAIT_MS;
 
 export default function QuestionDetail() {
   const { questionHash } = useParams();
@@ -92,7 +90,7 @@ export default function QuestionDetail() {
         setQuestion(data.question);
         setAnswers(data.answers || []);
         setAiDraft(data.aiDraft || null);
-        setAiPending(!data.aiDraft && isRecent(data.question.createdAt));
+        setAiPending(!data.aiDraft && (data.answers || []).length === 0);
 
         // Load similar questions for sidebar
         try {
@@ -126,7 +124,7 @@ export default function QuestionDetail() {
   useEffect(() => {
     if (!aiPending || !question) return undefined;
 
-    const stopAt = new Date(question.createdAt).getTime() + AI_WAIT_MS;
+    const stopAt = Date.now() + AI_WAIT_MS; // wait up to 2 min from now
     const timer = setInterval(async () => {
       if (Date.now() > stopAt) {
         setAiPending(false); // give up quietly; the stuck detector retries later

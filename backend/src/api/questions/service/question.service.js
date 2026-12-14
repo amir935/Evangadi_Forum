@@ -9,7 +9,7 @@ import { indexQuestion } from "../../../rag/service/vectorStore.service.js";
 import { embedText } from "../../../rag/service/embedding.service.js";
 import { notifyNewQuestion } from "../../telegram/service/telegram.service.js";
 import { assertAcceptableQuestion } from "./contentCheck.service.js";
-import { answerQuestionWithAI } from "./stuckDetector.service.js";
+import { answerQuestionWithAI, ensureAiAnswer } from "./stuckDetector.service.js";
 
 // Minimum cosine similarity for /similar (0–1). Override with RECOMMEND_THRESHOLD in .env.
 export const RECOMMEND_THRESHOLD =
@@ -255,6 +255,11 @@ async function getSingleQuestionService({ questionHash, currentUserId }) {
     `SELECT content, created_at FROM ai_draft_answers WHERE question_id = ?`,
     [q.question_id],
   );
+
+  // Nobody (not even the AI) answered yet → ask the AI now, in the background
+  if (draftRows.length === 0 && answerRows.length === 0) {
+    ensureAiAnswer(q.question_id);
+  }
 
   const question = {
     id: q.question_id,

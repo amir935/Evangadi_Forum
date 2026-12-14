@@ -3,6 +3,7 @@ import { NotFoundError } from "../../../utils/errors/index.js";
 import {
   STUCK_AFTER_MINUTES,
   isStuckDetectorEnabled,
+  answerWaitingQuestions,
   setStuckDetectorEnabled,
 } from "../../questions/service/stuckDetector.service.js";
 import { deleteDocumentService } from "../../../rag/service/rag.service.js";
@@ -142,6 +143,8 @@ const STUCK_WHERE = `
         AND NOT EXISTS (SELECT 1 FROM ai_draft_answers d WHERE d.question_id = q.question_id)`;
 
 export async function listStuckService({ page }) {
+  // Opening this page also gives the AI another try on waiting questions
+  answerWaitingQuestions();
   const [{ mentors }] = await safeExecute(
     "SELECT COUNT(*) AS mentors FROM users WHERE is_mentor = 1 AND telegram_chat_id IS NOT NULL",
     [],

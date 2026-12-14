@@ -96,6 +96,39 @@ async function hasDraft(questionId) {
     return rows.length > 0;
 }
 
+/* ---------- shared bookkeeping for AI answers ---------- */
+
+// Questions the AI is answering right now (so the same one isn't sent twice)
+const inFlight = new Set();
+// questionId → { failures, nextTryAt }: after a failure, wait 1, 2, 4 … 30 min
+// before trying that question again, so one "bad" question can't block the rest.
+const retryAfter = new Map();
+
+const isDue = (questionId) => (retryAfter.get(questionId)?.nextTryAt ?? 0) <= Date.now();
+
+function noteFailure(questionId) {
+    const failures = (retryAfter.get(questionId)?.failures ?? 0) + 1;
+    const waitMinutes = Math.min(2 ** (failures - 1), 30);
+    retryAfter.set(questionId, { failures, nextTryAt: Date.now() + waitMinutes * 60_000 });
+}
+
+/** Writes the AI answer for one question. Returns true on success; never throws. */
+async function writeAiAnswer(q) {
+    if (inFlight.has(q.question_id)) return false;
+    inFlight.add(q.question_id);
+    try {
+        await createDraft(q);
+        retryAfter.delete(q.question_id);
+        return true;
+    } catch (err) {
+        noteFailure(q.question_id);
+        console.error("[AI answer] failed for question", q.question_id, err.message);
+        return false;
+    } finally {
+        inFlight.delete(q.question_id);
+    }
+}
+
 /**
  * Write the AI answer for a question right away (called after a question is
  * posted or edited), so students don't wait for the stuck detector.
@@ -109,12 +142,22 @@ export async function answerQuestionWithAI(questionId) {
             [questionId],
         );
         if (!rows.length) return; // deleted meanwhile
-        await createDraft(rows[0]);
+        await writeAiAnswer(rows[0]);
     } catch (err) {
         console.error("[AI answer] failed for question", questionId, err.message);
     }
 }
 
+/**
+ * Called when someone opens a question that still has no answer at all.
+ * The shared host puts the app to sleep when nobody visits, which pauses the
+ * every-minute check; a page visit wakes it, so we try right then.
+ */
+export function ensureAiAnswer(questionId) {
+    if (process.env.AI_AUTO_ANSWER_ENABLED === "false") return;
+    if (inFlight.has(questionId) || !isDue(questionId)) return;
+    answerQuestionWithAI(questionId); // background, never awaited
+}
 
 async function alertMentors(q, draftPosted) {
     const mentors = await safeExecute(
@@ -195,22 +238,24 @@ export async function answerWaitingQuestions() {
     if (catchingUp || process.env.AI_AUTO_ANSWER_ENABLED === "false") return;
     catchingUp = true;
     try {
-        const waiting = await safeExecute(
+        // Take a few more than we need, then skip the ones that failed recently
+        // (they wait their turn), so other questions still get answered.
+        const candidates = await safeExecute(
             `SELECT q.question_id, q.title, q.content
                FROM questions q
               WHERE q.created_at <= NOW() - INTERVAL ${AI_ANSWER_WITHIN_MINUTES} MINUTE
                 AND NOT EXISTS (SELECT 1 FROM ai_draft_answers d WHERE d.question_id = q.question_id)
                 AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.question_id)
               ORDER BY q.created_at ASC
-              LIMIT ${CATCH_UP_BATCH}`,
+              LIMIT 50`,
             [],
         );
-        for (const q of waiting) {
-            try {
-                await createDraft(q);
+        const due = candidates
+            .filter((q) => isDue(q.question_id) && !inFlight.has(q.question_id))
+            .slice(0, CATCH_UP_BATCH);
+        for (const q of due) {
+            if (await writeAiAnswer(q)) {
                 console.log("[AI answer] caught up on question", q.question_id);
-            } catch (err) {
-                console.error("[AI answer] catch-up failed for question", q.question_id, err.message);
             }
         }
     } catch (err) {
